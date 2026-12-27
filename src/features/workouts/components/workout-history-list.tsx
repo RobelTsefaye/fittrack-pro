@@ -294,6 +294,7 @@ export function WorkoutHistoryList({ initialWorkouts = [] }: { initialWorkouts?:
                   className="row tone group cursor-pointer"
                   style={toneVars(tone)}
                   aria-disabled={isAwaitingSync || undefined}
+                  aria-describedby={isAwaitingSync ? `workout-sync-hint-${w.id}` : undefined}
                   onClick={() => {
                     if (!isAwaitingSync) router.push(workoutHref(w.id));
                   }}
@@ -305,6 +306,11 @@ export function WorkoutHistoryList({ initialWorkouts = [] }: { initialWorkouts?:
                     }
                   }}
                 >
+                  {isAwaitingSync ? (
+                    <span id={`workout-sync-hint-${w.id}`} className="sr-only">
+                      {t("workouts.syncPendingHint")}
+                    </span>
+                  ) : null}
                   <Plate
                     tone={tone}
                     label={new Date(w.startedAt).getDate()}
@@ -320,7 +326,7 @@ export function WorkoutHistoryList({ initialWorkouts = [] }: { initialWorkouts?:
                       )}
                       {isAwaitingSync && (
                         <span className="shrink-0 rounded-full bg-[#ffc21a] px-2 py-0.5 text-xs font-bold text-[#0b0c0f]">
-                          Sync
+                          {t("workouts.syncBadge")}
                         </span>
                       )}
                     </p>

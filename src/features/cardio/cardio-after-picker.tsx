@@ -19,7 +19,7 @@ const OPTIONS: Array<{ type: CardioActivityType; Icon: typeof Footprints; labelK
 const DURATIONS: Array<number | null> = [null, 20, 30, 45];
 
 /** Cardio page URL that starts the session on the Watch right away (see workouts/cardio/page.tsx). */
-export function cardioStartHref(type: CardioActivityType, minutes: number | null): string {
+function cardioStartHref(type: CardioActivityType, minutes: number | null): string {
   const params = new URLSearchParams({ start: type, indoor: "1" });
   if (minutes) params.set("minutes", String(minutes));
   return `${ROUTES.cardioWorkout}?${params.toString()}`;

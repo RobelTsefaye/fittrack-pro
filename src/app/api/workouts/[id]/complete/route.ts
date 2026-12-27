@@ -39,10 +39,7 @@ export const POST = withApi(async function POST(
   });
 
   if (!workout) {
-    return NextResponse.json(
-      { error: "Workout not found or already completed" },
-      { status: 404 }
-    );
+    return NextResponse.json({ error: "Workout not found or already completed" }, { status: 404 });
   }
 
   // Compared with the last time this day was trained: push against push, not against legs.
@@ -63,9 +60,7 @@ export const POST = withApi(async function POST(
         })
       : null;
 
-  const previousVolume = previousWorkout
-    ? await sumWorkoutVolume(previousWorkout.id)
-    : 0;
+  const previousVolume = previousWorkout ? await sumWorkoutVolume(previousWorkout.id) : 0;
 
   const lastSet = await prisma.set.findFirst({
     where: { workoutExercise: { workoutId: id }, isCompleted: true, completedAt: { not: null } },
@@ -118,8 +113,7 @@ export const POST = withApi(async function POST(
   const currentVolume = await sumWorkoutVolume(id);
 
   const volumeDelta = currentVolume - previousVolume;
-  const volumeDeltaPct =
-    previousVolume > 0 ? (volumeDelta / previousVolume) * 100 : null;
+  const volumeDeltaPct = previousVolume > 0 ? (volumeDelta / previousVolume) * 100 : null;
 
   revalidateTag(dashboardCacheTag(userId), { expire: 0 });
   revalidateTag(workoutsListCacheTag(userId), { expire: 0 });

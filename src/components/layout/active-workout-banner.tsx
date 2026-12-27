@@ -140,8 +140,8 @@ export function ActiveWorkoutBanner({ initialActive = null }: { initialActive?: 
         href={workoutHref(nativeWatchOffline.id)}
         name={nativeWatchOffline.name}
         startedAt={nativeWatchOffline.startedAt}
-        note="Watch-Training offline aktiv"
-        ariaLabel={`Watch-Training öffnen: ${nativeWatchOffline.name}`}
+        note={t("workouts.watchOfflineActive")}
+        ariaLabel={t("workouts.watchOfflineOpenAria", { name: nativeWatchOffline.name })}
       />
     );
   }

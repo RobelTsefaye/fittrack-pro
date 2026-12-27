@@ -11,6 +11,10 @@ import { hapticSetCompleted, hapticPersonalRecord } from "@/lib/native/haptics";
 import { celebratePersonalRecord } from "@/lib/pr-celebration";
 import { perSideSummary } from "@/features/tools/plate-math";
 import { LoadedSide } from "@/components/plate/loaded-side";
+import { writeOrQueue } from "@/lib/offline/write-or-queue";
+
+/** One shared id: repeated failures (stepper taps) replace the toast instead of stacking. */
+const SAVE_FAILED_TOAST_ID = "set-save-failed";
 
 function parseLocaleDecimal(raw: string): number | null {
   const t = raw.trim().replace(/\s/g, "").replace(",", ".");
@@ -33,7 +37,7 @@ interface SetRowProps {
   weightUnitLabel?: string;
   /** Allow editing weight/reps after set was marked complete (past session correction). */
   unlockCompleted?: boolean;
-  /** Fallback when PATCH fails */
+  /** Fallback when DELETE fails (state sync). Not used for PATCH failures: typed values must stay. */
   onRefresh?: () => void;
   onComplete: () => void;
   disabled?: boolean;
@@ -46,6 +50,13 @@ interface SetRowProps {
   /** Online: remove set from parent state after DELETE */
   onRemoveSet?: () => void;
   offlineHandlers?: {
+    patchSet: (body: Record<string, unknown>, complete: boolean) => Promise<void>;
+    deleteSet: () => Promise<void>;
+  };
+  /** Online mode only: persist the write via the offline queue when the
+   *  request fails (network error, timeout, 5xx) although the browser claims
+   *  to be online. Without it a failed write is not stored. */
+  queueFallback?: {
     patchSet: (body: Record<string, unknown>, complete: boolean) => Promise<void>;
     deleteSet: () => Promise<void>;
   };
@@ -78,6 +89,7 @@ export const SetRow = memo(function SetRow({
   onMergeSet,
   onRemoveSet,
   offlineHandlers,
+  queueFallback,
   isNext = false,
   prevSetValues,
   weightStep: exerciseStep,
@@ -140,6 +152,10 @@ export const SetRow = memo(function SetRow({
     }
     try {
       await persistSet(complete, repsValue, weightValue);
+    } catch {
+      // Unexpected error (e.g. unreadable response): never a silent
+      // unhandled rejection; the typed values stay in the inputs.
+      toast.error(t("common.saveFailed"), { id: SAVE_FAILED_TOAST_ID });
     } finally {
       if (complete) completingRef.current = false;
     }
@@ -165,20 +181,33 @@ export const SetRow = memo(function SetRow({
     }
 
     const seq = ++saveSeqRef.current;
-    let res: Response;
-    try {
-      res = await fetch(`/api/workouts/${workoutId}/sets/${set.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(data),
-      });
-    } catch {
-      // Network dropped while navigator.onLine still claims online.
-      if (complete) toast.error(t("common.saveFailed"));
-      onRefresh?.();
+    // Network dropped / server asleep while navigator.onLine still claims
+    // online: store the write in the offline queue instead of losing it.
+    const outcome = await writeOrQueue(
+      (signal) =>
+        fetch(`/api/workouts/${workoutId}/sets/${set.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(data),
+          signal,
+        }),
+      queueFallback ? () => queueFallback.patchSet(data, complete) : undefined
+    );
+    if (outcome.kind === "queued") {
+      if (complete) {
+        void hapticSetCompleted();
+        onComplete();
+      }
       return;
     }
+    if (outcome.kind === "failed") {
+      // Not stored anywhere (no queue fallback, or queueing failed too):
+      // tell the user and keep the typed values so they can save again.
+      toast.error(t("common.saveFailed"), { id: SAVE_FAILED_TOAST_ID });
+      return;
+    }
+    const res = outcome.res;
 
     if (res.ok) {
       const json = (await res.json()) as {
@@ -203,7 +232,9 @@ export const SetRow = memo(function SetRow({
         onComplete();
       }
     } else {
-      onRefresh?.();
+      // Rejected (4xx/5xx): do NOT reload the server state, that would
+      // overwrite what the user typed. Keep the inputs, tell the user.
+      toast.error(t("common.saveFailed"), { id: SAVE_FAILED_TOAST_ID });
     }
   }
 
@@ -212,13 +243,25 @@ export const SetRow = memo(function SetRow({
       await offlineHandlers.deleteSet();
       return;
     }
-    const res = await fetch(`/api/workouts/${workoutId}/sets/${set.id}`, {
-      method: "DELETE",
-      credentials: "include",
-    });
-    if (res.ok) {
+    const outcome = await writeOrQueue(
+      (signal) =>
+        fetch(`/api/workouts/${workoutId}/sets/${set.id}`, {
+          method: "DELETE",
+          credentials: "include",
+          signal,
+        }),
+      queueFallback ? () => queueFallback.deleteSet() : undefined
+    );
+    if (outcome.kind === "queued") return;
+    if (outcome.kind === "failed") {
+      toast.error(t("common.saveFailed"), { id: SAVE_FAILED_TOAST_ID });
+      onRefresh?.();
+      return;
+    }
+    if (outcome.res.ok) {
       onRemoveSet?.();
     } else {
+      toast.error(t("common.saveFailed"), { id: SAVE_FAILED_TOAST_ID });
       onRefresh?.();
     }
   }
@@ -293,7 +336,7 @@ export const SetRow = memo(function SetRow({
       type="text"
       inputMode="decimal"
       autoComplete="off"
-      aria-label={`${title}, ${weightUnitLabel}`}
+      aria-label={t("workouts.setWeightAria", { n: set.setNumber, unit: weightUnitLabel })}
       placeholder={progressionSuggestion ? numberFmt.format(progressionSuggestion.weight) : "0"}
       value={weight}
       onChange={(e) => setWeight(e.target.value)}
@@ -309,7 +352,7 @@ export const SetRow = memo(function SetRow({
       type="text"
       inputMode="numeric"
       autoComplete="off"
-      aria-label={`${title}, ${t("workouts.reps")}`}
+      aria-label={t("workouts.setRepsAria", { n: set.setNumber })}
       placeholder={progressionSuggestion ? String(progressionSuggestion.reps) : "0"}
       value={reps}
       onChange={(e) => setReps(e.target.value)}
@@ -427,7 +470,7 @@ export const SetRow = memo(function SetRow({
               key={value}
               type="button"
               aria-pressed={rpe === value}
-              aria-label={`${t("workouts.rpe")} ${value}`}
+              aria-label={t("workouts.rpeValueAria", { value })}
               onClick={() => setRpe((current) => (current === value ? null : value))}
               className="h-11 flex-1 rounded-2xl bg-[var(--sys-fill)] text-[0.9375rem] font-semibold tabular-nums text-ink2 transition-colors aria-pressed:bg-primary aria-pressed:text-primary-foreground"
             >
