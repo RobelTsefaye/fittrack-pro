@@ -30,7 +30,8 @@ const nextConfig: NextConfig = {
   // runs. With `output: "export"`, Next ALWAYS builds in `.next` (`distDir` then only names the export
   // folder), so it is the server build that has to live elsewhere. Otherwise every `/api/*` of the
   // self-hosted app answers 404 after `npm run build:native`.
-  distDir: isNativeBuild ? ".next-native" : ".next-web",
+  // Vercel looks for the build in `.next` and never runs the native build next to a live server.
+  distDir: isNativeBuild ? ".next-native" : process.env.VERCEL ? ".next" : ".next-web",
 };
 
 export default nextConfig;
