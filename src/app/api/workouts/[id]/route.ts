@@ -2,6 +2,7 @@ import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { dashboardCacheTag, workoutsListCacheTag, DEFAULT_REST_TIMER } from "@/lib/constants";
+import { exercisesWithRecordsIn, syncPersonalRecords } from "@/lib/personal-record";
 import { updateWorkoutSchema } from "@/features/workouts/schemas";
 import { readJsonBody, requireUserId, withApi } from "@/lib/api/route-handler";
 
@@ -89,8 +90,8 @@ export const PATCH = withApi(async function PATCH(
     },
   });
 
-  revalidateTag(dashboardCacheTag(userId), "max");
-  revalidateTag(workoutsListCacheTag(userId), "max");
+  revalidateTag(dashboardCacheTag(userId), { expire: 0 });
+  revalidateTag(workoutsListCacheTag(userId), { expire: 0 });
 
   return NextResponse.json({ data: updated });
 });
@@ -114,10 +115,12 @@ export const DELETE = withApi(async function DELETE(
     return NextResponse.json({ error: "Workout not found" }, { status: 404 });
   }
 
+  const affected = await exercisesWithRecordsIn(id);
   await prisma.workout.delete({ where: { id } });
+  for (const exerciseId of affected) await syncPersonalRecords(userId, exerciseId);
 
-  revalidateTag(dashboardCacheTag(userId), "max");
-  revalidateTag(workoutsListCacheTag(userId), "max");
+  revalidateTag(dashboardCacheTag(userId), { expire: 0 });
+  revalidateTag(workoutsListCacheTag(userId), { expire: 0 });
 
   return NextResponse.json({ success: true });
 });

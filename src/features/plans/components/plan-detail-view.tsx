@@ -744,7 +744,11 @@ export function PlanDetailView({ planId }: PlanDetailViewProps) {
       return;
     }
     try {
-      const res = await fetch(`/api/plan-sessions/${sessionId}/start`, { method: "POST" });
+      const res = await fetch(`/api/plan-sessions/${sessionId}/start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resume: true }),
+      });
       if (!res.ok) {
         setStartingId(null);
         return;

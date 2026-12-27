@@ -331,7 +331,7 @@
     "sessionSummaryTitle": "Workout saved",
     "sessionSummaryVolume": "Training volume (weight × reps): {current}",
     "sessionSummaryDelta": "Vs last completed session: {delta} ({pct} %).",
-    "sessionSummaryNoPrevious": "No previous completed workout to compare — keep going.",
+    "sessionSummaryNoPrevious": "This was the first workout of its kind. From next time on you will see the comparison here.",
     "activeSessionBanner": "Training in progress",
     "activeSessionBannerAria": "Open in-progress workout: {name}",
     "fromPlanBadge": "From plan",
@@ -364,7 +364,7 @@
     "summaryDuration": "Duration",
     "summarySets": "Sets",
     "summaryVolume": "Volume",
-    "summaryVsLast": "vs. last session",
+    "summaryVsLast": "vs. last time",
     "summaryDone": "Done",
     "cancellingWorkout": "Cancelling…",
     "cancelWorkoutConfirm": "Cancel and discard this workout? All logged sets will be lost.",
@@ -408,7 +408,9 @@
       "running": "In progress",
       "doneShort": "Done for today",
       "free": "Free workout",
-      "scene": "Barbell loaded with {count} plates, one per workout this week"
+      "scene": "Barbell loaded with {count} plates, one per workout this week",
+      "missed": "Catching up on {day}",
+      "next": "Next in your plan"
     },
     "period": {
       "today": "Today",
@@ -427,7 +429,22 @@
     "offlineStart": "Start offline",
     "openSet": "open",
     "finishShort": "Finish",
-    "nameShort": "Name"
+    "nameShort": "Name",
+    "finishConfirmOpenOne": "1 set is still open. Finish anyway?",
+    "finishConfirmOpenMany": "{count} sets are still open. Finish anyway?",
+    "completeSetShort": "done",
+    "summaryNextTime": "Heavier next time",
+    "coach": {
+      "increase": "You hit every set last time. {weight} today.",
+      "increaseFast": "There is more in you. Straight to {weight} today.",
+      "oneMoreRep": "Same weight, one more rep.",
+      "bigStep": "{weight} is a big jump. First get {reps} reps in every set.",
+      "repeat": "{days} days off. Start again with your last values.",
+      "comeback": "{days} days off. Lighter today, then quickly back up.",
+      "reset": "No progress {count} times in a row. Lighter today, then build up again.",
+      "todayLighter": "That was too heavy. The next set is lighter.",
+      "todayHeavier": "That was easy. The next set is heavier."
+    }
   },
   "cardio": {
     "pickTitle": "Start cardio",

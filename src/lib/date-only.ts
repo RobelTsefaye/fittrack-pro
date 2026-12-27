@@ -37,11 +37,15 @@ export function formatDateOnlyUtc(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Local calendar date as `YYYY-MM-DD` for form defaults. */
-export function todayLocalISO(): string {
-  const d = new Date();
+/** The calendar day `d` falls on in this machine's time zone, as `YYYY-MM-DD`. */
+export function localDateKey(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+/** Local calendar date as `YYYY-MM-DD` for form defaults. */
+export function todayLocalISO(): string {
+  return localDateKey(new Date());
 }

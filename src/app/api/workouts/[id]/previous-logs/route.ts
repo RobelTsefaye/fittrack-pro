@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { coachExercise } from "@/features/workouts/coaching";
+import { getExerciseHistory } from "@/features/workouts/exercise-history";
 import type { PreviousLogEntry } from "@/features/workouts/previous-logs-types";
+import type { ProgressionSuggestion } from "@/features/workouts/progression";
 import { requireUserId, withApi } from "@/lib/api/route-handler";
 
 export type { PreviousSetEntry, PreviousLogEntry } from "@/features/workouts/previous-logs-types";
 
 /**
- * For each exercise in the current workout, return **all working sets**
- * (non-warmup, weight + reps filled) from the most recent *other* completed
- * workout that contains that exercise — ordered by setNumber.
- *
- * - "Most recent" = highest `startedAt` (not `completedAt`, because users
- *   sometimes press "finish" days later).
- * - Workouts where the exercise only has empty/warmup sets are skipped via
- *   a nested `sets: { some: … }` filter so we never pick a stale session.
+ * What came before, for each exercise of this workout:
+ * - `data`: the working sets of the latest other session (kept for older app builds)
+ * - `history`: the last sessions, newest first — the client runs the trainer on them
+ * - `suggestions`: the trainer's answer per workout exercise id for the sets that are
+ *   still open, for the Watch, which talks to the API without the web app
  */
 export const GET = withApi(async function GET(
   _req: NextRequest,
@@ -23,81 +23,47 @@ export const GET = withApi(async function GET(
 
   const { id: workoutId } = await params;
 
-  const workout = await prisma.workout.findFirst({
-    where: { id: workoutId, userId },
-    include: {
-      workoutExercises: { select: { exerciseId: true } },
-    },
-  });
+  const [workout, settings] = await Promise.all([
+    prisma.workout.findFirst({
+      where: { id: workoutId, userId },
+      select: {
+        startedAt: true,
+        workoutExercises: {
+          select: {
+            id: true,
+            exerciseId: true,
+            repMin: true,
+            repMax: true,
+            exercise: { select: { equipment: true } },
+            sets: true,
+          },
+        },
+      },
+    }),
+    prisma.userSettings.findUnique({ where: { userId }, select: { weightUnit: true } }),
+  ]);
 
   if (!workout) {
     return NextResponse.json({ error: "Workout not found" }, { status: 404 });
   }
 
-  const exerciseIds = [
-    ...new Set(workout.workoutExercises.map((we) => we.exerciseId)),
-  ];
-
-  if (exerciseIds.length === 0) {
-    return NextResponse.json({ data: {} as Record<string, PreviousLogEntry> });
-  }
-
-  const validSetFilter = {
-    isWarmup: false,
-    reps: { gt: 0 },
-    weight: { not: null },
-  } as const;
-
-  // One DISTINCT ON query finds the newest qualifying workout-exercise per
-  // exercise (instead of two queries per exercise).
-  const latestWes = await prisma.$queryRaw<
-    Array<{ id: string; exerciseId: string }>
-  >`
-    SELECT DISTINCT ON (we."exerciseId") we.id, we."exerciseId"
-    FROM "workout_exercises" we
-    JOIN "workouts" w ON w.id = we."workoutId"
-    WHERE w."userId" = ${userId}
-      AND w."completedAt" IS NOT NULL
-      AND w.id <> ${workoutId}
-      AND we."exerciseId" = ANY(${exerciseIds})
-      AND EXISTS (
-        SELECT 1 FROM "sets" s
-        WHERE s."workoutExerciseId" = we.id
-          AND s."isWarmup" = false
-          AND s.reps > 0
-          AND s.weight IS NOT NULL
-      )
-    ORDER BY we."exerciseId", w."startedAt" DESC
-  `;
-
-  const exerciseByWeId = new Map(latestWes.map((we) => [we.id, we.exerciseId]));
-
-  const sets = await prisma.set.findMany({
-    where: {
-      workoutExerciseId: { in: latestWes.map((we) => we.id) },
-      ...validSetFilter,
-    },
-    orderBy: { setNumber: "asc" },
-    select: {
-      workoutExerciseId: true,
-      setNumber: true,
-      weight: true,
-      reps: true,
-      rpe: true,
-    },
-  });
+  const exerciseIds = [...new Set(workout.workoutExercises.map((we) => we.exerciseId))];
+  const history = await getExerciseHistory(userId, { exerciseIds, exceptWorkoutId: workoutId });
 
   const data: Record<string, PreviousLogEntry> = Object.fromEntries(
-    exerciseIds.map((id) => [id, null])
+    exerciseIds.map((id) => [id, history[id]?.[0]?.sets ?? null])
   );
-  for (const s of sets) {
-    const exerciseId = exerciseByWeId.get(s.workoutExerciseId);
-    if (!exerciseId) continue;
-    const entry = { setNumber: s.setNumber, weight: s.weight, reps: s.reps, rpe: s.rpe };
-    const existing = data[exerciseId];
-    if (existing) existing.push(entry);
-    else data[exerciseId] = [entry];
-  }
+  const suggestions: Record<string, ProgressionSuggestion[]> = Object.fromEntries(
+    workout.workoutExercises.map((we) => [
+      we.id,
+      coachExercise(
+        { ...we, sets: we.sets.map((s) => ({ ...s, completedAt: s.completedAt?.toISOString() ?? null })) },
+        history[we.exerciseId],
+        settings?.weightUnit ?? "KG",
+        workout.startedAt.toISOString()
+      ).suggestions,
+    ])
+  );
 
-  return NextResponse.json({ data });
+  return NextResponse.json({ data, history, suggestions });
 });

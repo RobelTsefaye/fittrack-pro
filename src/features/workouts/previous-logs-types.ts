@@ -17,3 +17,12 @@ export type PreviousSetEntry = {
 
 /** Per exercise: ordered array of working sets from the previous session. */
 export type PreviousLogEntry = PreviousSetEntry[] | null;
+
+/** One earlier session of an exercise: when it started and its working sets. */
+export type ExerciseHistorySession = { date: string; sets: PreviousSetEntry[] };
+
+/** Per exercise id: the last sessions, newest first. */
+export type ExerciseHistory = Record<string, ExerciseHistorySession[]>;
+
+/** How many sessions back the trainer looks. */
+export const HISTORY_SESSIONS = 8;

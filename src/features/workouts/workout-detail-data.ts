@@ -1,3 +1,4 @@
+import { DEFAULT_REST_TIMER } from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
 import type { WorkoutData } from "./workout-types";
 
@@ -31,7 +32,7 @@ export async function getWorkoutDetailData(
   ]);
 
   if (!workout) return null;
-  const restTimerDefaultSeconds = settings?.restTimerDefault ?? 90;
+  const restTimerDefaultSeconds = settings?.restTimerDefault ?? DEFAULT_REST_TIMER;
 
   return {
     id: workout.id,

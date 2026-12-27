@@ -53,6 +53,8 @@ interface SetRowProps {
   isNext?: boolean;
   /** Values of the set right above (same exercise, this workout). */
   prevSetValues?: { setNumber: number; weight: number | null; reps: number | null } | null;
+  /** The weight jump this exercise allows (dumbbells, machine stacks, …). */
+  weightStep?: number;
   /** Show the per-side plate breakdown (barbell exercises). */
   isBarbell?: boolean;
 }
@@ -78,6 +80,7 @@ export const SetRow = memo(function SetRow({
   offlineHandlers,
   isNext = false,
   prevSetValues,
+  weightStep: exerciseStep,
   isBarbell = false,
 }: SetRowProps) {
   const { t } = useI18n();
@@ -229,6 +232,22 @@ export const SetRow = memo(function SetRow({
   // tap on the checkmark used to silently mark it done with no data at all.
   const hasAnyValue = reps.trim() !== "" || weight.trim() !== "";
 
+  // What one tap on "done" logs: the typed values, else the suggestion that is shown in
+  // the empty fields. The button spells it out, so nothing is logged unseen.
+  const entry = {
+    weight: parseLocaleDecimal(weight) ?? progressionSuggestion?.weight ?? null,
+    reps: parseRepsInput(reps) ?? progressionSuggestion?.reps ?? null,
+  };
+  function completeWithEntry() {
+    const missing = {
+      ...(parseLocaleDecimal(weight) == null && entry.weight != null ? { weight: entry.weight } : {}),
+      ...(parseRepsInput(reps) == null && entry.reps != null ? { reps: entry.reps } : {}),
+    };
+    if (missing.weight != null) setWeight(formatNumber(missing.weight));
+    if (missing.reps != null) setReps(String(missing.reps));
+    void saveSet(true, missing);
+  }
+
   function applyProgressionSuggestion() {
     if (!progressionSuggestion) return;
     setWeight(progressionSuggestion.weight.toString());
@@ -238,7 +257,7 @@ export const SetRow = memo(function SetRow({
 
   const showToolbar = isNext && !set.isCompleted && !disabled && !inputsLocked;
   const isLb = weightUnitLabel === "lb";
-  const weightStep = isLb ? 5 : 2.5;
+  const weightStep = exerciseStep ?? (isLb ? 5 : 2.5);
 
   /** Base for a stepper tap: what's typed, else the suggestion, else the set above. */
   function bumpWeight(delta: number) {
@@ -317,7 +336,7 @@ export const SetRow = memo(function SetRow({
   // The set you are standing in front of: large enough to read and hit between two sets.
   if (showToolbar) {
     const step = "flex h-12 flex-1 items-center justify-center gap-1 rounded-2xl bg-[var(--sys-fill)] text-[0.9375rem] font-semibold tabular-nums transition-colors active:bg-tone active:text-tone-ink";
-    const target = parseLocaleDecimal(weight) ?? 0;
+    const target = entry.weight ?? 0;
     const copyable = !!prevSetValues && (prevSetValues.weight != null || prevSetValues.reps != null);
     // Offered only when it says something else than the set above.
     const suggested =
@@ -419,13 +438,15 @@ export const SetRow = memo(function SetRow({
 
         <button
           type="button"
-          onClick={() => saveSet(true)}
-          disabled={!hasAnyValue}
-          aria-label={t("workouts.completeSetAria", { n: set.setNumber })}
+          onClick={completeWithEntry}
+          disabled={entry.weight == null && entry.reps == null}
+          aria-label={`${t("workouts.completeSetAria", { n: set.setNumber })}, ${valuesOf(entry.weight, entry.reps)}`}
           className="mt-3 flex h-15 w-full items-center justify-center gap-2 rounded-full bg-tone text-lg font-bold tracking-tight text-tone-ink transition-[transform,background-color,color] duration-200 active:scale-[0.98] disabled:bg-[var(--sys-fill)] disabled:text-ink3"
         >
           <Check className="h-6 w-6" strokeWidth={2.8} />
-          {t("workouts.completeSet")}
+          {entry.weight != null && entry.reps != null
+            ? `${valuesOf(entry.weight, entry.reps)} ${t("workouts.completeSetShort")}`
+            : t("workouts.completeSet")}
         </button>
       </div>
     );
@@ -524,6 +545,7 @@ export const SetRow = memo(function SetRow({
   prev.unlockCompleted === next.unlockCompleted &&
   prev.isNext === next.isNext &&
   prev.isBarbell === next.isBarbell &&
+  prev.weightStep === next.weightStep &&
   prev.prevSetValues?.weight === next.prevSetValues?.weight &&
   prev.prevSetValues?.reps === next.prevSetValues?.reps &&
   prev.prevSetValues?.setNumber === next.prevSetValues?.setNumber &&

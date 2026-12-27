@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/layout/back-button";
 import { Plate } from "@/components/plate/plate";
 import { splitTone, toneVars } from "@/lib/split-hue";
-import { ROUTES } from "@/lib/constants";
+import { DEFAULT_REST_TIMER, ROUTES } from "@/lib/constants";
 import { workoutHref } from "@/lib/workout-href";
 import { useI18n } from "@/lib/i18n-provider";
 import type { WorkoutData } from "@/features/workouts/workout-types";
@@ -30,7 +30,7 @@ function readCachedSettings(): CachedSettings {
   } catch {
     /* ignore */
   }
-  return { weightUnit: "KG", restTimerDefault: 90 };
+  return { weightUnit: "KG", restTimerDefault: DEFAULT_REST_TIMER };
 }
 
 export default function NewWorkoutPage() {
@@ -60,7 +60,7 @@ export default function NewWorkoutPage() {
           if (json.data) {
             const s: CachedSettings = {
               weightUnit: (json.data.weightUnit as "KG" | "LB") ?? "KG",
-              restTimerDefault: json.data.restTimerDefault ?? 90,
+              restTimerDefault: json.data.restTimerDefault ?? DEFAULT_REST_TIMER,
             };
             setSettings(s);
             try {
@@ -106,7 +106,7 @@ export default function NewWorkoutPage() {
       workoutExercises: [],
     };
     await saveWorkoutSnapshot(id, data, true);
-    await enqueueWorkoutOp(id, { t: "post_workout", name: data.name });
+    await enqueueWorkoutOp(id, { t: "post_workout", name: data.name, startedAt });
     notifyActiveWorkoutChanged();
     // Render WorkoutDetail inline — stay on /workouts/new (cached by SW)
     setOfflineWorkoutId(id);
@@ -116,7 +116,7 @@ export default function NewWorkoutPage() {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
-    const body: { name?: string } = {};
+    const body: { name?: string; resume: true } = { resume: true };
     const trimmed = name.trim();
     if (trimmed) body.name = trimmed;
 

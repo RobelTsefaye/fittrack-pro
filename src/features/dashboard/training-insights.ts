@@ -51,6 +51,9 @@ const HALF_DAYS = 28;
 /** Session must appear in both halves to count; strength flat within this ratio → plateau. */
 const PLATEAU_RATIO = 1.015;
 
+/** Six or more sessions a week, three weeks running. Four or five is a normal plan. */
+const HIGH_FREQUENCY_21_DAYS = 18;
+
 export type PlateauFinding = {
   exerciseId: string;
   exerciseName: string;
@@ -169,7 +172,7 @@ export async function analyzeDeloadSignals(userId: string): Promise<DeloadFindin
     lastDone?.completedAt != null && lastDone.completedAt >= d5;
 
   const out: DeloadFinding[] = [];
-  if (workouts21 >= 10) {
+  if (workouts21 >= HIGH_FREQUENCY_21_DAYS) {
     out.push({ reason: "high_frequency", workoutsLast21Days: workouts21 });
   } else if (workouts28 >= 8 && prs21 === 0 && stillActive) {
     out.push({ reason: "grind_no_pr", workoutsLast28Days: workouts28 });

@@ -14,36 +14,30 @@ import {
   subWeeks,
 } from "date-fns";
 import { prisma } from "@/lib/prisma";
+import { localDateKey } from "@/lib/date-only";
 import { dashboardCacheTag } from "@/lib/constants";
 import {
   getDashboardInsightItems,
   type DashboardInsightItem,
 } from "@/features/dashboard/training-insights";
 
-function utcDayKey(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
 export function computeWorkoutStreak(completedAts: Date[]): number {
-  const days = new Set(completedAts.map((d) => utcDayKey(d)));
+  const days = new Set(completedAts.map((d) => localDateKey(d)));
   if (days.size === 0) return 0;
   const sortedDesc = [...days].sort((a, b) => b.localeCompare(a));
   const lastKey = sortedDesc[0]!;
   let streak = 0;
   const cursor = new Date(`${lastKey}T12:00:00.000Z`);
-  while (days.has(utcDayKey(cursor))) {
+  while (days.has(localDateKey(cursor))) {
     streak++;
     cursor.setUTCDate(cursor.getUTCDate() - 1);
   }
   return streak;
 }
 
-/** Monday 00:00 UTC of the ISO week containing `d`, as `YYYY-MM-DD`. */
+/** Monday of the week `d` falls in, as `YYYY-MM-DD`. */
 function isoWeekKey(d: Date): string {
-  const date = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-  const day = date.getUTCDay();
-  date.setUTCDate(date.getUTCDate() + (day === 0 ? -6 : 1 - day));
-  return utcDayKey(date);
+  return localDateKey(startOfWeek(d, { weekStartsOn: 1 }));
 }
 
 /**
@@ -59,10 +53,10 @@ export function computeWeekStreak(completedAts: Date[], goal: number, now: Date 
     perWeek.set(key, (perWeek.get(key) ?? 0) + 1);
   }
   const cursor = new Date(`${isoWeekKey(now)}T12:00:00.000Z`);
-  let streak = (perWeek.get(utcDayKey(cursor)) ?? 0) >= goal ? 1 : 0;
+  let streak = (perWeek.get(localDateKey(cursor)) ?? 0) >= goal ? 1 : 0;
   for (;;) {
     cursor.setUTCDate(cursor.getUTCDate() - 7);
-    if ((perWeek.get(utcDayKey(cursor)) ?? 0) < goal) break;
+    if ((perWeek.get(localDateKey(cursor)) ?? 0) < goal) break;
     streak++;
   }
   return streak;
@@ -170,17 +164,17 @@ export async function getVolumeBucketsWeekly(userId: string, weekCount = 10) {
 
   const volByWeekStart = new Map<string, number>();
   for (const ws of weekStarts) {
-    volByWeekStart.set(utcDayKey(startOfWeek(ws, { weekStartsOn: 1 })), 0);
+    volByWeekStart.set(localDateKey(startOfWeek(ws, { weekStartsOn: 1 })), 0);
   }
 
   for (const w of workoutVolumes) {
     const wk = startOfWeek(w.completedAt, { weekStartsOn: 1 });
-    const key = utcDayKey(wk);
+    const key = localDateKey(wk);
     volByWeekStart.set(key, (volByWeekStart.get(key) ?? 0) + w.volume);
   }
 
   return weekStarts.map((ws) => {
-    const k = utcDayKey(startOfWeek(ws, { weekStartsOn: 1 }));
+    const k = localDateKey(startOfWeek(ws, { weekStartsOn: 1 }));
     return {
       key: k,
       label: k.slice(5),
@@ -198,16 +192,16 @@ export async function getVolumeBucketsDaily(userId: string, dayCount = 30) {
 
   const volByDay = new Map<string, number>();
   for (const d of days) {
-    volByDay.set(utcDayKey(d), 0);
+    volByDay.set(localDateKey(d), 0);
   }
 
   for (const w of workoutVolumes) {
-    const key = utcDayKey(w.completedAt);
+    const key = localDateKey(w.completedAt);
     volByDay.set(key, (volByDay.get(key) ?? 0) + w.volume);
   }
 
   return days.map((d) => {
-    const k = utcDayKey(d);
+    const k = localDateKey(d);
     return {
       date: k,
       volume: Math.round((volByDay.get(k) ?? 0) * 10) / 10,
@@ -224,16 +218,16 @@ export async function getVolumeBucketsMonthly(userId: string, monthCount = 6) {
 
   const volByMonth = new Map<string, number>();
   for (const m of months) {
-    volByMonth.set(utcDayKey(startOfMonth(m)), 0);
+    volByMonth.set(localDateKey(startOfMonth(m)), 0);
   }
 
   for (const w of workoutVolumes) {
-    const mk = utcDayKey(startOfMonth(w.completedAt));
+    const mk = localDateKey(startOfMonth(w.completedAt));
     volByMonth.set(mk, (volByMonth.get(mk) ?? 0) + w.volume);
   }
 
   return months.map((m) => {
-    const k = utcDayKey(startOfMonth(m));
+    const k = localDateKey(startOfMonth(m));
     return {
       key: k,
       label: k.slice(0, 7),
@@ -272,8 +266,8 @@ export async function getStrengthTrendByMuscleGroup(userId: string, weekCount = 
   if (prsByGroup.size === 0) return [];
 
   const weeks = weekStarts.map((ws) => ({
-    key: utcDayKey(startOfWeek(ws, { weekStartsOn: 1 })),
-    label: utcDayKey(ws).slice(5),
+    key: localDateKey(startOfWeek(ws, { weekStartsOn: 1 })),
+    label: localDateKey(ws).slice(5),
     end: endOfWeek(ws, { weekStartsOn: 1 }),
   }));
 
@@ -314,17 +308,17 @@ export async function getConsistencyWeekly(userId: string, weekCount = 10) {
 
   const countByWeek = new Map<string, number>();
   for (const ws of weekStarts) {
-    countByWeek.set(utcDayKey(startOfWeek(ws, { weekStartsOn: 1 })), 0);
+    countByWeek.set(localDateKey(startOfWeek(ws, { weekStartsOn: 1 })), 0);
   }
 
   for (const w of workouts) {
     const wk = startOfWeek(w.completedAt!, { weekStartsOn: 1 });
-    const key = utcDayKey(wk);
+    const key = localDateKey(wk);
     countByWeek.set(key, (countByWeek.get(key) ?? 0) + 1);
   }
 
   return weekStarts.map((ws) => {
-    const k = utcDayKey(startOfWeek(ws, { weekStartsOn: 1 }));
+    const k = localDateKey(startOfWeek(ws, { weekStartsOn: 1 }));
     return {
       key: k,
       label: k.slice(5),
@@ -517,7 +511,7 @@ export async function getWorkoutHeatmapGrid(
 
   const counts = new Map<string, number>();
   for (const w of workouts) {
-    const k = utcDayKey(w.completedAt!);
+    const k = localDateKey(w.completedAt!);
     counts.set(k, (counts.get(k) ?? 0) + 1);
   }
 
@@ -527,7 +521,7 @@ export async function getWorkoutHeatmapGrid(
     for (let row = 0; row < 7; row++) {
       const d = addDays(gridStart, col * 7 + row);
       const inRange = d <= today;
-      const k = utcDayKey(d);
+      const k = localDateKey(d);
       const count = inRange ? (counts.get(k) ?? 0) : 0;
       colDays.push({ date: k, count, level: 0, inRange });
     }

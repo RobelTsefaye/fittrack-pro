@@ -42,7 +42,7 @@ export const GET = withApi(async function GET(req: NextRequest) {
 | GET | `/api/workouts/:id` | Get workout with exercises and sets; also `cardioAfter` (from the plan day) and `restTimerDefaultSeconds` |
 | PATCH | `/api/workouts/:id` | Update workout (`name` nullable, `notes`) |
 | DELETE | `/api/workouts/:id` | Delete workout |
-| POST | `/api/workouts/:id/complete` | Mark workout complete (sets `completedAt`, `durationSeconds`) |
+| POST | `/api/workouts/:id/complete` | Mark workout complete. Optional body `{ completedAt }` for offline replays |
 | POST | `/api/workouts/:id/exercises` | Add exercise to workout |
 | PATCH | `/api/workouts/:id/exercises/:weId` | Set `supersetGroup` with `{ "supersetGroup": number \| null }` for an active workout |
 | DELETE | `/api/workouts/:id/exercises/:weId` | Remove exercise from workout |
@@ -56,7 +56,7 @@ export const GET = withApi(async function GET(req: NextRequest) {
 | GET | `/api/plans` | Plans with day names and weekdays |
 | GET | `/api/plans/:planId` | Plan with all days (incl. `weekdays`, `cardioAfter`) and exercises — also pushed to the Watch as its catalog |
 | PATCH | `/api/plan-sessions/:sessionId` | Update a day: `name`, `notes`, `order`, `weekdays`, `cardioAfter` (offer cardio after this day), `planId` (move) |
-| POST | `/api/plan-sessions/:sessionId/start` | Start a workout from this day |
+| POST | `/api/plan-sessions/:sessionId/start` | Start a workout from this day. Optional body `{ resume, startedAt }`: `resume` reopens a running workout of this day, `startedAt` is for offline replays |
 
 ## Body Weight
 | Method | Route | Description |

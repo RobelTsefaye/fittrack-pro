@@ -4,10 +4,7 @@ import {
   subWeeks,
 } from "date-fns";
 import { prisma } from "@/lib/prisma";
-
-function utcDayKey(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
+import { localDateKey } from "@/lib/date-only";
 
 /** Working sets (non-warmup, weight×reps) per Mon-start week, aligned with dashboard volume weeks. */
 export async function getWorkingSetsCountWeekly(userId: string, weekCount: number) {
@@ -41,17 +38,17 @@ export async function getWorkingSetsCountWeekly(userId: string, weekCount: numbe
 
   const map = new Map<string, number>();
   for (const ws of weekStarts) {
-    map.set(utcDayKey(startOfWeek(ws, { weekStartsOn: 1 })), 0);
+    map.set(localDateKey(startOfWeek(ws, { weekStartsOn: 1 })), 0);
   }
 
   for (const s of sets) {
     const c = s.workoutExercise.workout.completedAt!;
-    const k = utcDayKey(startOfWeek(c, { weekStartsOn: 1 }));
+    const k = localDateKey(startOfWeek(c, { weekStartsOn: 1 }));
     map.set(k, (map.get(k) ?? 0) + 1);
   }
 
   return weekStarts.map((ws) => {
-    const k = utcDayKey(startOfWeek(ws, { weekStartsOn: 1 }));
+    const k = localDateKey(startOfWeek(ws, { weekStartsOn: 1 }));
     return { key: k, workingSets: map.get(k) ?? 0 };
   });
 }

@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { updateSetSchema } from "@/features/workouts/schemas";
-import {
-  recordPersonalRecordIfBest,
-  removePersonalRecordForSet,
-} from "@/lib/personal-record";
+import { trustedPast } from "@/features/workouts/workout-end";
+import { celebratedRecords, syncPersonalRecords } from "@/lib/personal-record";
 import { readJsonBody, requireUserId, withApi } from "@/lib/api/route-handler";
 
 export const PATCH = withApi(async function PATCH(
@@ -27,7 +25,7 @@ export const PATCH = withApi(async function PATCH(
       },
     },
     include: {
-      workoutExercise: { select: { exerciseId: true } },
+      workoutExercise: { select: { exerciseId: true, workout: { select: { completedAt: true } } } },
     },
   });
 
@@ -45,10 +43,12 @@ export const PATCH = withApi(async function PATCH(
     );
   }
 
-  const updateData: Record<string, unknown> = { ...parsed.data };
+  const { completedAt: doneAt, ...changes } = parsed.data;
+  const updateData: Record<string, unknown> = changes;
 
   if (parsed.data.isCompleted === true) {
-    updateData.completedAt = new Date();
+    // Saving a finished set again (a correction) keeps the time it was done.
+    updateData.completedAt = trustedPast(doneAt) ?? existing.completedAt ?? new Date();
   } else if (parsed.data.isCompleted === false) {
     updateData.completedAt = null;
   }
@@ -68,25 +68,12 @@ export const PATCH = withApi(async function PATCH(
     });
   }
 
-  /** Always reconcile PR for this set so edits (incl. past sessions) stay consistent. */
-  await removePersonalRecordForSet(setId);
+  // Edits, also in past sessions, can create, move or remove records.
   let personalRecord = false;
-  if (
-    set.isCompleted &&
-    !set.isWarmup &&
-    set.weight != null &&
-    set.reps != null &&
-    set.weight > 0 &&
-    set.reps > 0
-  ) {
-    const result = await recordPersonalRecordIfBest({
-      userId,
-      exerciseId: existing.workoutExercise.exerciseId,
-      setId: set.id,
-      weight: set.weight,
-      reps: set.reps,
-    });
-    personalRecord = result.recorded;
+  if (existing.isCompleted || set.isCompleted || existing.workoutExercise.workout.completedAt) {
+    const records = await syncPersonalRecords(userId, existing.workoutExercise.exerciseId);
+    personalRecord =
+      set.isCompleted && celebratedRecords(records, workoutId).some((r) => r.setId === set.id);
   }
 
   return NextResponse.json({ data: set, personalRecord });
@@ -108,14 +95,15 @@ export const DELETE = withApi(async function DELETE(
         workout: { userId },
       },
     },
+    include: { personalRecord: { select: { exerciseId: true } } },
   });
 
   if (!existing) {
     return NextResponse.json({ error: "Set not found" }, { status: 404 });
   }
 
-  await prisma.personalRecord.deleteMany({ where: { setId } });
   await prisma.set.delete({ where: { id: setId } });
+  if (existing.personalRecord) await syncPersonalRecords(userId, existing.personalRecord.exerciseId);
 
   return NextResponse.json({ success: true });
 });

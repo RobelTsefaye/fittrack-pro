@@ -44,7 +44,7 @@ export const PATCH = withApi(async function PATCH(
     },
   });
 
-  revalidateTag(dashboardCacheTag(userId), "max");
+  revalidateTag(dashboardCacheTag(userId), { expire: 0 });
 
   return NextResponse.json({
     data: {
@@ -75,7 +75,7 @@ export const DELETE = withApi(async function DELETE(
 
   await prisma.bodyWeight.delete({ where: { id } });
 
-  revalidateTag(dashboardCacheTag(userId), "max");
+  revalidateTag(dashboardCacheTag(userId), { expire: 0 });
 
   return NextResponse.json({ success: true });
 });

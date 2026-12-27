@@ -1,3 +1,4 @@
+import { HISTORY_SESSIONS, type ExerciseHistory } from "@/features/workouts/previous-logs-types";
 import { tryGetOfflineDb } from "./db";
 
 /**
@@ -194,41 +195,50 @@ export async function loadRecordsCache<T>(): Promise<T | null> {
   }
 }
 
-/** Merges each exercise's entry into `previousLogsCache` (never wholesale-
- *  replaces it) — a single fetch only ever covers the current workout's own
- *  exercises, so overwriting the whole table would drop coverage for every
- *  other exercise the user has previously logged. */
-export async function savePreviousLogsCache<T>(byExerciseId: Record<string, T>): Promise<void> {
+/** Stores the last sessions per exercise. Merges, never replaces the table: one fetch
+ *  only covers the exercises of one workout. (Lives in `progressionCache`; the older
+ *  `previousLogsCache` table only knew the latest session and is no longer used.) */
+export async function saveExerciseHistoryCache(history: ExerciseHistory): Promise<void> {
   const db = tryGetOfflineDb();
   if (!db) return;
   const now = Date.now();
-  await db.previousLogsCache.bulkPut(
-    Object.entries(byExerciseId)
-      .filter(([, payload]) => payload != null)
-      .map(([exerciseId, payload]) => ({
-      id: exerciseId,
-      payload: JSON.stringify(payload),
+  await db.progressionCache.bulkPut(
+    Object.entries(history).map(([id, sessions]) => ({
+      id,
+      payload: JSON.stringify(sessions),
       updatedAt: now,
-      }))
+    }))
   );
 }
 
-/** Loads whatever's cached for the given exercise ids — missing/uncached
- *  ones are simply absent from the returned record, not an error. */
-export async function loadPreviousLogsCache<T>(
-  exerciseIds: string[]
-): Promise<Record<string, T>> {
+/** Exercises that aren't cached are absent from the result, not an error. */
+export async function loadExerciseHistoryCache(exerciseIds: string[]): Promise<ExerciseHistory> {
   const db = tryGetOfflineDb();
   if (!db || exerciseIds.length === 0) return {};
-  const rows = await db.previousLogsCache.bulkGet(exerciseIds);
-  const result: Record<string, T> = {};
-  rows.forEach((row, i) => {
-    if (!row) return;
+  const rows = await db.progressionCache.bulkGet(exerciseIds);
+  const result: ExerciseHistory = {};
+  for (const row of rows) {
+    if (!row) continue;
     try {
-      result[exerciseIds[i]] = JSON.parse(row.payload) as T;
+      const sessions: unknown = JSON.parse(row.payload);
+      if (Array.isArray(sessions)) result[row.id] = sessions as ExerciseHistory[string];
     } catch {
       // skip corrupt entry
     }
-  });
+  }
   return result;
+}
+
+/** Puts a just finished workout in front, so the next one (maybe offline) builds on it. */
+export async function addToExerciseHistoryCache(finished: ExerciseHistory): Promise<void> {
+  const cached = await loadExerciseHistoryCache(Object.keys(finished));
+  await saveExerciseHistoryCache(
+    Object.fromEntries(
+      Object.entries(finished).map(([id, sessions]) => {
+        const dates = new Set(sessions.map((s) => s.date));
+        const older = (cached[id] ?? []).filter((s) => !dates.has(s.date));
+        return [id, [...sessions, ...older].slice(0, HISTORY_SESSIONS)];
+      })
+    )
+  );
 }

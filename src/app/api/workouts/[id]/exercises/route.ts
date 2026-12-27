@@ -41,7 +41,7 @@ export const POST = withApi(async function POST(
   const workoutExercise = await prisma.workoutExercise.create({
     data: {
       workoutId,
-      exerciseId: parsed.data.exerciseId,
+      ...parsed.data,
       order: (lastExercise?.order ?? 0) + 1,
     },
     include: {

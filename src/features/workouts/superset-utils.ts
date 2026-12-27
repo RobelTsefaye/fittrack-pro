@@ -14,3 +14,10 @@ export function shouldRestAfterExercise(workout: WorkoutData, weId: string): boo
   const members = supersetMembers(workout, we.supersetGroup);
   return members[members.length - 1]?.id === weId;
 }
+
+/** Every planned set is ticked: no rest timer after the very last one. In a free workout
+ *  sets are added one by one, so there "all done" says nothing. */
+export function planFinished(workout: Pick<WorkoutData, "planSessionId" | "workoutExercises">): boolean {
+  if (!workout.planSessionId) return false;
+  return workout.workoutExercises.every((we) => we.sets.every((s) => s.isWarmup || s.isCompleted));
+}

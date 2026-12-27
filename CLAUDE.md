@@ -42,5 +42,8 @@ The app schema is ahead of your database. After `DATABASE_URL` is set, run **`np
 ## Design
 Iron and plates: neutral UI, colour only from the training (`--tone`, `src/lib/split-hue.ts`). See `project-docs/design.md`.
 
+## Training logic
+Suggestions, today, rests, records, finishing: rules in `project-docs/training-logic.md`; keep it and the tests in step with the code.
+
 ## Documentation
 All project docs in `project-docs/` — keep updated when making changes.

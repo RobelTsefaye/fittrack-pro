@@ -2,7 +2,9 @@ import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { dashboardCacheTag, workoutsListCacheTag } from "@/lib/constants";
-import { recordPersonalRecordIfBest } from "@/lib/personal-record";
+import { completeWorkoutSchema } from "@/features/workouts/schemas";
+import { resolveWorkoutEnd, trustedPast } from "@/features/workouts/workout-end";
+import { celebratedRecords, syncPersonalRecords } from "@/lib/personal-record";
 import { requireUserId, withApi } from "@/lib/api/route-handler";
 
 async function sumWorkoutVolume(workoutId: string): Promise<number> {
@@ -20,7 +22,7 @@ async function sumWorkoutVolume(workoutId: string): Promise<number> {
 }
 
 export const POST = withApi(async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   // Bearer-token auth too — the Watch's "Workout beenden" hits this
@@ -29,6 +31,8 @@ export const POST = withApi(async function POST(
   const userId = await requireUserId();
 
   const { id } = await params;
+  const { completedAt: requestedEnd } =
+    completeWorkoutSchema.safeParse(await req.json().catch(() => ({}))).data ?? {};
 
   const workout = await prisma.workout.findFirst({
     where: { id, userId, completedAt: null },
@@ -41,29 +45,44 @@ export const POST = withApi(async function POST(
     );
   }
 
-  const previousWorkout = await prisma.workout.findFirst({
-    where: {
-      userId,
-      completedAt: { not: null },
-      startedAt: { lt: workout.startedAt },
-    },
-    orderBy: { startedAt: "desc" },
-    select: { id: true },
-  });
+  // Compared with the last time this day was trained: push against push, not against legs.
+  const previousWorkout =
+    workout.planSessionId || workout.name
+      ? await prisma.workout.findFirst({
+          where: {
+            userId,
+            completedAt: { not: null },
+            startedAt: { lt: workout.startedAt },
+            OR: [
+              ...(workout.planSessionId ? [{ planSessionId: workout.planSessionId }] : []),
+              ...(workout.name ? [{ name: { equals: workout.name, mode: "insensitive" as const } }] : []),
+            ],
+          },
+          orderBy: { startedAt: "desc" },
+          select: { id: true },
+        })
+      : null;
 
   const previousVolume = previousWorkout
     ? await sumWorkoutVolume(previousWorkout.id)
     : 0;
 
-  const now = new Date();
-  const durationSeconds = Math.round(
-    (now.getTime() - workout.startedAt.getTime()) / 1000
+  const lastSet = await prisma.set.findFirst({
+    where: { workoutExercise: { workoutId: id }, isCompleted: true, completedAt: { not: null } },
+    orderBy: { completedAt: "desc" },
+    select: { completedAt: true },
+  });
+  const end = resolveWorkoutEnd(
+    workout.startedAt,
+    lastSet?.completedAt ?? null,
+    trustedPast(requestedEnd) ?? new Date()
   );
+  const durationSeconds = Math.round((end.getTime() - workout.startedAt.getTime()) / 1000);
 
   const updated = await prisma.workout.update({
     where: { id },
     data: {
-      completedAt: now,
+      completedAt: end,
       durationSeconds,
     },
   });
@@ -78,50 +97,32 @@ export const POST = withApi(async function POST(
     },
     data: {
       isCompleted: true,
-      completedAt: now,
+      completedAt: end,
     },
   });
 
-  const setsForPr = await prisma.set.findMany({
-    where: {
-      workoutExercise: { workoutId: id },
-      isWarmup: false,
-      isCompleted: true,
-      weight: { gt: 0 },
-      reps: { gt: 0 },
-    },
-    include: {
-      workoutExercise: { select: { exerciseId: true } },
-    },
+  const exercises = await prisma.workoutExercise.findMany({
+    where: { workoutId: id, sets: { some: { isWarmup: false, weight: { gt: 0 }, reps: { gt: 0 } } } },
+    select: { exerciseId: true, exercise: { select: { name: true } } },
+    distinct: ["exerciseId"],
   });
-
-  let newPersonalRecords = 0;
-  for (const s of setsForPr) {
-    const result = await recordPersonalRecordIfBest({
-      userId,
-      exerciseId: s.workoutExercise.exerciseId,
-      setId: s.id,
-      weight: s.weight!,
-      reps: s.reps!,
-    });
-    if (result.recorded) newPersonalRecords++;
-  }
+  // Every record of this workout, the best one per exercise (a ramp can set several).
+  const perExercise = await Promise.all(
+    exercises.map(async ({ exerciseId, exercise }) => {
+      const best = celebratedRecords(await syncPersonalRecords(userId, exerciseId), id).at(-1);
+      return best ? [{ exerciseName: exercise.name, ...best }] : [];
+    })
+  );
+  const records = perExercise.flat().sort((a, b) => b.estimated1RM - a.estimated1RM);
 
   const currentVolume = await sumWorkoutVolume(id);
-
-  // Every PR set in this workout (recorded live or just now), best first.
-  const workoutRecords = await prisma.personalRecord.findMany({
-    where: { userId, set: { workoutExercise: { workoutId: id } } },
-    select: { weight: true, reps: true, estimated1RM: true, exercise: { select: { name: true } } },
-    orderBy: { estimated1RM: "desc" },
-  });
 
   const volumeDelta = currentVolume - previousVolume;
   const volumeDeltaPct =
     previousVolume > 0 ? (volumeDelta / previousVolume) * 100 : null;
 
-  revalidateTag(dashboardCacheTag(userId), "max");
-  revalidateTag(workoutsListCacheTag(userId), "max");
+  revalidateTag(dashboardCacheTag(userId), { expire: 0 });
+  revalidateTag(workoutsListCacheTag(userId), { expire: 0 });
 
   return NextResponse.json({
     data: updated,
@@ -132,10 +133,7 @@ export const POST = withApi(async function POST(
       volumeDelta,
       volumeDeltaPct,
     },
-    newPersonalRecords,
-    // Best record per exercise (a ramp can set several PRs in one session).
-    records: workoutRecords
-      .filter((r, i, all) => all.findIndex((o) => o.exercise.name === r.exercise.name) === i)
-      .map((r) => ({ exerciseName: r.exercise.name, weight: r.weight, reps: r.reps })),
+    newPersonalRecords: records.length,
+    records: records.map(({ exerciseName, weight, reps }) => ({ exerciseName, weight, reps })),
   });
 });

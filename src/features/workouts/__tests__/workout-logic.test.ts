@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { buildWarmupRamp } from "../warmup";
-import { nextWorkingSet, suggestProgression } from "../progression";
 import { sortSetsForDisplay } from "../set-sort";
 import { shouldRestAfterExercise, supersetMembers } from "../superset-utils";
 import type { WorkoutData, WorkoutExerciseData } from "../workout-types";
@@ -15,34 +14,16 @@ describe("buildWarmupRamp", () => {
     expect(buildWarmupRamp(225, "LB").map((s) => s.weight)).toEqual([115, 160, 190]);
   });
 
-  it("never goes below one increment and ignores invalid targets", () => {
-    expect(buildWarmupRamp(2, "KG").every((s) => s.weight === 2.5)).toBe(true);
+  it("drops steps that round to the same weight and ignores invalid targets", () => {
+    expect(buildWarmupRamp(2, "KG")).toEqual([]);
+    expect(buildWarmupRamp(6, "KG")).toEqual([{ weight: 2.5, reps: 8 }, { weight: 5, reps: 5 }]);
     expect(buildWarmupRamp(0, "KG")).toEqual([]);
     expect(buildWarmupRamp(Number.NaN, "KG")).toEqual([]);
   });
-});
 
-describe("progression", () => {
-  const set = (weight: number | null, reps: number | null, setNumber = 1) => ({
-    setNumber,
-    weight,
-    reps,
-    rpe: null,
-  });
-
-  it("increases the first set at >= 5 reps and later sets at >= 10 reps", () => {
-    expect(nextWorkingSet(set(100, 5), "KG", 0)).toEqual({ weight: 102.5, reps: 5, kind: "increase" });
-    expect(nextWorkingSet(set(100, 9), "KG", 1)).toEqual({ weight: 100, reps: 9, kind: "hold" });
-    expect(nextWorkingSet(set(100, 10), "LB", 1)).toEqual({ weight: 105, reps: 10, kind: "increase" });
-  });
-
-  it("skips incomplete sets and empty history", () => {
-    expect(nextWorkingSet(set(null, 5), "KG")).toBeNull();
-    expect(suggestProgression([], "KG")).toEqual([]);
-    expect(suggestProgression([[set(60, 8), set(null, null, 2), set(60, 12, 3)]], "KG")).toEqual([
-      { setIndex: 0, weight: 62.5, reps: 8, kind: "increase" },
-      { setIndex: 2, weight: 62.5, reps: 12, kind: "increase" },
-    ]);
+  it("starts with the empty bar at the lightest", () => {
+    expect(buildWarmupRamp(30, "KG", "BARBELL")).toEqual([{ weight: 20, reps: 8 }, { weight: 25, reps: 3 }]);
+    expect(buildWarmupRamp(20, "KG", "BARBELL")).toEqual([]);
   });
 });
 
@@ -98,25 +79,5 @@ describe("summarizeWorkout", () => {
       ratio: 0.75,
     });
     expect(summarizeWorkout({ workoutExercises: [] }).ratio).toBe(0);
-  });
-});
-
-describe("double progression", () => {
-  const set = (weight: number, reps: number, setNumber = 1) => ({ setNumber, weight, reps, rpe: null });
-  const range = { min: 6, max: 8 };
-
-  it("adds weight and resets reps once every set hit the top of the range", () => {
-    expect(suggestProgression([[set(100, 8), set(100, 8, 2)]], "KG", range)).toEqual([
-      { setIndex: 0, weight: 102.5, reps: 6, kind: "increase" },
-      { setIndex: 1, weight: 102.5, reps: 6, kind: "increase" },
-    ]);
-  });
-
-  it("otherwise keeps the weight and aims for one more rep, within the range", () => {
-    expect(suggestProgression([[set(100, 8), set(100, 6, 2), set(100, 4, 3)]], "KG", range)).toEqual([
-      { setIndex: 0, weight: 100, reps: 8, kind: "hold" },
-      { setIndex: 1, weight: 100, reps: 7, kind: "hold" },
-      { setIndex: 2, weight: 100, reps: 6, kind: "hold" },
-    ]);
   });
 });

@@ -74,7 +74,7 @@ export const POST = withApi(async function POST(req: NextRequest) {
     },
   });
 
-  revalidateTag(dashboardCacheTag(userId), "max");
+  revalidateTag(dashboardCacheTag(userId), { expire: 0 });
 
   return NextResponse.json({
     data: {
