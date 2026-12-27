@@ -8,7 +8,7 @@ export default function CardioSettingsPage() {
   return (
     <RequireAuth>
       <BackButton href="/settings" />
-      <div className="space-y-5">
+      <div className="max-w-2xl space-y-6">
         <h1 className="page-title">{t("settings.cardioDaysTitle")}</h1>
         <CalendarSettingsSection kind="cardio" />
       </div>

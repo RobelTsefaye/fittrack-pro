@@ -6,15 +6,14 @@ export function PageSkeleton({
   blocks?: number[];
 }) {
   return (
-    <div className="space-y-4 animate-pulse" aria-hidden>
-      <div className="space-y-2">
-        <div className="h-8 max-w-[12rem] rounded-md bg-muted/50" />
-        <div className="h-4 max-w-[16rem] rounded-md bg-muted/35" />
+    <div className="space-y-4" aria-hidden>
+      <div className="pb-4">
+        <div className="skeleton h-14 max-w-[16rem]" />
       </div>
       {blocks.map((h, i) => (
         <div
           key={i}
-          className="rounded-[22px] bg-muted/40"
+          className="skeleton !rounded-[28px]"
           style={{ height: `${h * 0.25}rem` }}
         />
       ))}

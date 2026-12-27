@@ -8,7 +8,7 @@ export default function TrainingSettingsPage() {
   return (
     <RequireAuth>
       <BackButton href="/settings" />
-      <div className="space-y-5">
+      <div className="max-w-2xl space-y-6">
         <h1 className="page-title">{t("settings.trainingDaysTitle")}</h1>
         <CalendarSettingsSection kind="training" />
       </div>

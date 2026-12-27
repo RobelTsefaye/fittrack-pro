@@ -13,7 +13,7 @@ You are working on **FitTrack Pro**, a portfolio-grade intelligent fitness track
 - PostgreSQL + Prisma ORM
 - NextAuth.js v5 for authentication
 - Zod for validation
-- Recharts for data visualization
+- Own SVG charts (`exercise-charts.tsx`), design direction in `design.md`
 
 ### Architecture
 - Monorepo: Next.js handles frontend + API

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { RequireAuth } from "@/components/auth/require-auth";
 import { BackButton } from "@/components/layout/back-button";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -17,6 +18,8 @@ import { syncTrainingCalendar } from "@/lib/native/calendar";
 import { todayLocalISO } from "@/lib/date-only";
 import { useI18n } from "@/lib/i18n-provider";
 import { toast } from "sonner";
+import { Plate } from "@/components/plate/plate";
+import { splitTone } from "@/lib/split-hue";
 import {
   hhmmToMinutes as minutes,
   minutesToHhmm as hhmm,
@@ -129,7 +132,7 @@ export default function CalendarEditorPage() {
   return (
     <RequireAuth>
       <BackButton href="/settings" />
-      <div className="space-y-5">
+      <div className="max-w-2xl space-y-6">
         <h1 className="page-title">
           {kind === "training"
             ? t("calendarEditor.titleTraining")
@@ -143,17 +146,25 @@ export default function CalendarEditorPage() {
               onClick={() => open(entry)}
               className="ios-row w-full text-left"
             >
+              <Plate
+                tone={kind === "cardio" ? splitTone("cardio") : splitTone(entry.defaultTitle)}
+                state={entry.override?.skip ? "open" : "solid"}
+                label={Number(entry.sourceDate.slice(8))}
+                className="h-12 w-12"
+              />
               <div className="min-w-0 flex-1">
-                <p className="text-[0.9375rem]">{entry.defaultTitle}</p>
-                <p className="text-xs text-[var(--sys-label2)]">
-                  {weekday(entry.sourceDate, locale)} ·{" "}
-                  {hhmm(entry.override?.timeMinutes ?? entry.defaultStartMinutes)} ·{" "}
-                  {entry.override?.durationMinutes ?? entry.defaultDurationMinutes} min
+                <p className="row-name truncate">{entry.defaultTitle}</p>
+                <p className="text-sm text-ink2">
+                  {t("calendarEditor.entryLine", {
+                    day: weekday(entry.sourceDate, locale),
+                    time: hhmm(entry.override?.timeMinutes ?? entry.defaultStartMinutes),
+                    minutes: entry.override?.durationMinutes ?? entry.defaultDurationMinutes,
+                  })}
                 </p>
               </div>
-              <span className="rounded-full bg-[var(--sys-fill)] px-2 py-1 text-xs text-[var(--sys-label2)]">
-                {badge(entry)}
-              </span>
+              {entry.override ? (
+                <span className="shrink-0 text-sm font-semibold">{badge(entry)}</span>
+              ) : null}
             </button>
           ))}
         </div>
@@ -164,44 +175,46 @@ export default function CalendarEditorPage() {
             <DialogTitle>{selected?.defaultTitle}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <label className="flex items-center gap-3">
-              <input
-                type="checkbox"
-                checked={skip}
-                onChange={(event) => setSkip(event.target.checked)}
-                className="h-5 w-5 accent-primary"
+            <div className="flex items-center justify-between gap-3">
+              <span id="calendar-skip" className="font-semibold">
+                {t("calendarEditor.skip")}
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={skip}
+                aria-labelledby="calendar-skip"
+                data-on={skip || undefined}
+                onClick={() => setSkip(!skip)}
+                className="switch"
               />
-              {t("calendarEditor.skip")}
-            </label>
-            <label className="block space-y-1">
-              <span>{t("calendarEditor.moveTo")}</span>
-              <input
+            </div>
+            <label className="block space-y-2">
+              <span className="font-semibold">{t("calendarEditor.moveTo")}</span>
+              <Input
                 type="date"
                 min={todayLocalISO()}
                 value={movedToDate}
                 onChange={(event) => setMovedToDate(event.target.value)}
-                className="w-full rounded-md border bg-transparent px-3 py-2"
               />
             </label>
-            <label className="block space-y-1">
-              <span>{t("calendarEditor.time")}</span>
-              <input
+            <label className="block space-y-2">
+              <span className="font-semibold">{t("calendarEditor.time")}</span>
+              <Input
                 type="time"
                 value={time}
                 onChange={(event) => setTime(event.target.value)}
-                className="w-full rounded-md border bg-transparent px-3 py-2"
               />
             </label>
-            <label className="block space-y-1">
-              <span>{t("calendarEditor.duration")}</span>
-              <input
+            <label className="block space-y-2">
+              <span className="font-semibold">{t("calendarEditor.duration")}</span>
+              <Input
                 type="number"
                 min={1}
                 max={1439}
                 value={duration}
                 onChange={(event) => setDuration(event.target.value)}
                 placeholder={`${selected?.defaultDurationMinutes ?? ""}`}
-                className="w-full rounded-md border bg-transparent px-3 py-2"
               />
             </label>
           </div>

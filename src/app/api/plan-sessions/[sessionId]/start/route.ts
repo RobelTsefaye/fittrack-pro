@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { workoutsListCacheTag } from "@/lib/constants";
 import { requireUserId, withApi } from "@/lib/api/route-handler";
 
 export const POST = withApi(async function POST(
@@ -59,5 +61,6 @@ export const POST = withApi(async function POST(
     return w;
   });
 
+  revalidateTag(workoutsListCacheTag(userId), "max");
   return NextResponse.json({ data: { id: workout.id } }, { status: 201 });
 });

@@ -47,7 +47,7 @@ export function ExerciseDeleteDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex justify-end gap-2">
+        <div className="grid grid-cols-2 gap-2 [&>button]:h-13">
           <Button variant="outline" onClick={onClose}>
             {t("common.cancel")}
           </Button>

@@ -4,7 +4,12 @@ import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } 
 import Link from "@/components/app-link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, CheckCircle2, Clock, GripVertical, MoreHorizontal, Plus, Timer, Trash2, WandSparkles, X } from "lucide-react";
+import { ArrowLeft, Check, Flame, GripVertical, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
+import { BarbellSide, Plate } from "@/components/plate/plate";
+import { CountUp } from "@/components/plate/count-up";
+import { FitTitle } from "@/components/plate/fit-title";
+import { BackButton } from "@/components/layout/back-button";
+import { splitTone, toneVars } from "@/lib/split-hue";
 import { WorkoutShareButton } from "./workout-share-button";
 import {
   DndContext,
@@ -26,11 +31,8 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -61,7 +63,7 @@ import { shouldRestAfterExercise } from "@/features/workouts/superset-utils";
 import { summarizeWorkout } from "@/features/workouts/workout-progress";
 import { useScreenWakeLock } from "@/lib/use-screen-wake-lock";
 import { muscleGroupLabel } from "@/lib/muscle-group-label";
-import { WorkoutProgressCard } from "./workout-progress-card";
+import { WorkoutProgressBar } from "./workout-progress-card";
 import {
   enqueueWorkoutOp,
   listQueueForWorkout,
@@ -176,7 +178,7 @@ function mapApiSet(raw: Record<string, unknown>): WorkoutSetData {
 
 function formatWeightForHint(n: number): string {
   const v = Math.round(Number(n) * 100) / 100;
-  return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/\.?0+$/, "");
+  return v.toLocaleString();
 }
 
 function formatSetHint(
@@ -348,48 +350,46 @@ const SortableExerciseCard = memo(function SortableExerciseCard({
   };
 
   return (
-    <div ref={setNodeRef} style={style} className={we.supersetGroup != null ? "border-l-4 border-primary/70 pl-3" : undefined}>
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
-          <div className="flex min-w-0 flex-1 items-start gap-1 pr-1">
-            {isActive && (
-              <button
-                type="button"
-                className="-my-2 -ml-2 cursor-grab touch-none shrink-0 py-2.5 pl-2 pr-1 text-muted-foreground/50 hover:text-muted-foreground active:cursor-grabbing"
-                aria-label={t("workouts.dragToReorderAria")}
-                {...attributes}
-                {...listeners}
-              >
-                <GripVertical className="h-4 w-4" />
-              </button>
-            )}
-            <div className="min-w-0">
-              <CardTitle className="text-base leading-snug break-words">
-                <Link
-                  href={exercisePath(we.exercise.id)}
-                  className="hover:underline underline-offset-2"
-                >
-                  {we.exercise.name}
-                </Link>
-              </CardTitle>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {muscleGroupLabel(t, we.exercise.muscleGroup)}
-              </p>
-              {we.supersetGroup != null ? <Badge variant="secondary" className="mt-1 text-[10px]">{t("workouts.supersetLabel")}</Badge> : null}
-            </div>
+    <article
+      ref={setNodeRef}
+      style={style}
+      className={cn(
+        "rounded-[28px] bg-card p-4 sm:p-6",
+        isDragging && "shadow-[var(--bar-shadow)]",
+        // Superset partners stick together as one block.
+        we.supersetGroup != null && "ml-4 before:absolute before:inset-y-3 before:-left-4 before:w-1.5 before:rounded-full before:bg-tone",
+      )}
+    >
+        <header className="flex items-start gap-1">
+          {isActive && (
+            <button
+              type="button"
+              className="-ml-2 flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center text-ink3 hover:text-foreground active:cursor-grabbing"
+              aria-label={t("workouts.dragToReorderAria")}
+              {...attributes}
+              {...listeners}
+            >
+              <GripVertical className="h-5 w-5" />
+            </button>
+          )}
+          <div className="min-w-0 flex-1 pt-1.5">
+            <h2 className="section-title break-words hyphens-auto">
+              <Link href={exercisePath(we.exercise.id)} className="underline-offset-4 hover:underline">
+                {we.exercise.name}
+              </Link>
+            </h2>
+            <p className="mt-1 text-sm text-ink2">
+              {muscleGroupLabel(t, we.exercise.muscleGroup)}
+              {we.supersetGroup != null ? `, ${t("workouts.supersetLabel")}` : ""}
+            </p>
           </div>
-          {isActive && <DropdownMenu><DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon-xs" className="-m-2 size-11 shrink-0" aria-label={t("workouts.removeExerciseAria")} />}><MoreHorizontal className="h-4 w-4" /></DropdownMenuTrigger><DropdownMenuContent align="end">
+          {isActive && <DropdownMenu><DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon" className="-mr-1 shrink-0" aria-label={t("workouts.moreActions")} />}><MoreHorizontal /></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-64">
             {canGroupWithNext && <DropdownMenuItem onClick={() => onGroupWithNext(we.id)}>{t("workouts.supersetGroupWithNext")}</DropdownMenuItem>}
             {we.supersetGroup != null && <DropdownMenuItem onClick={() => onUngroup(we.id)}>{t("workouts.supersetDissolve")}</DropdownMenuItem>}
-            <DropdownMenuItem variant="destructive" onClick={() => onRemove(we.id)}><Trash2 className="mr-2 h-4 w-4" />{t("workouts.removeExerciseAria")}</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={() => onRemove(we.id)}><Trash2 className="mr-1 h-4 w-4" />{t("workouts.removeExerciseAria")}</DropdownMenuItem>
           </DropdownMenuContent></DropdownMenu>}
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <div className="hidden items-center gap-2 sm:flex">
-            <span className="w-6 shrink-0 text-center text-[10px] font-medium uppercase text-muted-foreground">#</span>
-            <span className="w-16 text-center text-[10px] font-medium uppercase text-muted-foreground">{weightLabel}</span>
-            <span className="w-16 text-center text-[10px] font-medium uppercase text-muted-foreground">{t("workouts.reps")}</span>
-          </div>
+        </header>
+        <div className="mt-3 space-y-1.5">
           {sortSetsForDisplay(we.sets).map((set, idx, sorted) => {
             let workingIdx = 0;
             if (!set.isWarmup) {
@@ -457,29 +457,27 @@ const SortableExerciseCard = memo(function SortableExerciseCard({
             );
           })}
           {isActive && (
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div className="flex flex-wrap gap-2 pt-3">
+              <Button type="button" variant="outline" onClick={() => onAddSet(we.id)}>
+                <Plus />
+                {t("workouts.set")}
+              </Button>
               {!we.sets.some((set) => set.isWarmup) ? (
                 <Button
                   type="button"
-                  variant="secondary"
-                  size="xs"
+                  variant="ghost"
                   onClick={() => onGenerateWarmups(we.id, previousSets)}
                   disabled={generatingWarmups}
                   aria-label={t("workouts.generateWarmupsAria")}
                 >
-                  <WandSparkles className="mr-1 h-3 w-3" />
+                  <Flame />
                   {generatingWarmups ? t("workouts.generatingWarmups") : t("workouts.generateWarmups")}
                 </Button>
               ) : null}
-              <Button type="button" variant="outline" size="xs" onClick={() => onAddSet(we.id)}>
-                <Plus className="mr-1 h-3 w-3" />
-                {t("workouts.set")}
-              </Button>
             </div>
           )}
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+    </article>
   );
 }, (prev, next) =>
   prev.we === next.we &&
@@ -1825,10 +1823,10 @@ export function WorkoutDetail({
 
   if (loading || rekeyRedirecting) {
     return (
-      <div className="space-y-4">
-        <div className="h-8 w-48 animate-pulse rounded bg-muted" />
-        <div className="h-40 animate-pulse rounded-xl bg-muted/80" />
-        <div className="h-40 animate-pulse rounded-xl bg-muted/80" />
+      <div className="space-y-4" aria-hidden>
+        <div className="skeleton -mx-2 h-80 !rounded-[36px] lg:mx-0" />
+        <div className="skeleton h-56" />
+        <div className="skeleton h-56" />
       </div>
     );
   }
@@ -1836,40 +1834,24 @@ export function WorkoutDetail({
   if (error || !workout) {
     const isOfflineError = !netOnline || error === t("workouts.offlineNoSnapshot");
     return (
-      <div className="space-y-4">
-        <Link
-          href={ROUTES.workouts}
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "inline-flex gap-1 px-0")}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("workouts.backNavLong")}
-        </Link>
-        <Card>
-          <CardContent className="py-10 text-center space-y-4">
-            {isOfflineError ? (
-              <>
-                <p className="text-2xl">📴</p>
-                <p className="text-sm font-medium text-foreground">You&apos;re offline</p>
-                <p className="text-xs text-muted-foreground">
-                  This workout wasn&apos;t cached before you went offline. Start a new offline workout instead.
-                </p>
-                <Link
-                  href={ROUTES.newWorkout}
-                  className={cn(buttonVariants({ variant: "default", size: "sm" }), "inline-flex gap-1")}
-                >
-                  Start offline workout
-                </Link>
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">{error ?? t("workouts.notFound")}</p>
-            )}
-          </CardContent>
-        </Card>
+      <div className="max-w-xl space-y-5">
+        <BackButton href={ROUTES.workouts} />
+        <h1 className="page-title">{isOfflineError ? t("workouts.offlineTitle") : t("workouts.workoutFallback")}</h1>
+        <p className="text-lg text-ink2">
+          {isOfflineError ? t("workouts.offlineHint") : (error ?? t("workouts.notFound"))}
+        </p>
+        {isOfflineError ? (
+          <Link href={ROUTES.newWorkout} className={buttonVariants({ size: "lg" })}>
+            {t("workouts.offlineStart")}
+          </Link>
+        ) : null}
       </div>
     );
   }
 
   const progress = summarizeWorkout(workout);
+  const name = workout.name?.trim() || t("workouts.workoutFallback");
+  const tone = splitTone(workout.name);
   const reviseToggle = !useLocalWrites ? (
     <Button
       variant="secondary"
@@ -1882,39 +1864,33 @@ export function WorkoutDetail({
   ) : null;
 
   return (
-    <div className="space-y-5 pb-24 max-[1024px]:pb-[max(5.5rem,env(safe-area-inset-bottom))]">
-      <div className="space-y-2">
+    <div className="tone space-y-4 lg:space-y-6" style={toneVars(tone)}>
+      <header className="field -mx-2 p-5 sm:p-8 lg:mx-0 lg:p-10">
         <div className="flex items-center justify-between gap-3">
-          <Link
-            href={ROUTES.workouts}
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "sm" }),
-              "inline-flex gap-1 -ml-2 px-2"
-            )}
-          >
-            <ArrowLeft className="h-4 w-4" />
-            {t("workouts.backToWorkouts")}
+          <Link href={ROUTES.workouts} className="field-btn" data-icon aria-label={t("workouts.backNavLong")}>
+            <ArrowLeft className="h-5 w-5" />
           </Link>
           {isActive ? (
-            <Button
-              size="sm"
-              className="rounded-full px-4 font-semibold"
+            <button
+              type="button"
+              className="field-btn"
+              data-solid
               onClick={completeWorkout}
               disabled={completing || cancelling}
+              aria-label={t("workouts.finishWorkout")}
             >
-              <CheckCircle2 className="mr-1.5 h-4 w-4" />
-              {completing ? t("workouts.finishing") : t("workouts.finishWorkout")}
-            </Button>
+              {completing ? t("workouts.finishing") : t("workouts.finishShort")}
+            </button>
           ) : workout.completedAt ? (
-            <div className="flex items-center gap-1">
-              <WorkoutShareButton workout={workout} weightUnit={weightLabel} className="px-3 py-1.5" />
+            <div className="flex items-center gap-2">
+              <WorkoutShareButton workout={workout} weightUnit={weightLabel} />
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  render={<Button type="button" variant="ghost" size="icon" aria-label={t("workouts.moreActions")} />}
+                  render={<button type="button" className="field-btn" data-icon aria-label={t("workouts.moreActions")} />}
                 >
                   <MoreHorizontal className="h-5 w-5" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent align="end" className="w-64">
                   {!useLocalWrites ? (
                     <DropdownMenuItem onClick={() => setReviseCompletedSets((v) => !v)}>
                       {reviseCompletedSets ? t("workouts.doneEditingSets") : t("workouts.editCompletedSets")}
@@ -1925,7 +1901,7 @@ export function WorkoutDetail({
                     disabled={deletingWorkout}
                     onClick={() => void deleteCompletedWorkout()}
                   >
-                    <Trash2 className="mr-2 h-4 w-4" />
+                    <Trash2 className="mr-1 h-4 w-4" />
                     {deletingWorkout ? t("workouts.deletingWorkout") : t("workouts.deleteCompleted")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -1933,53 +1909,58 @@ export function WorkoutDetail({
             </div>
           ) : null}
         </div>
-        {workout.completedAt ? (
-          <h1 className="text-2xl font-bold tracking-tight">
-            {workout.name?.trim() || t("workouts.workoutFallback")}
-          </h1>
-        ) : (
-          <Input
-            value={nameDraft}
-            onChange={(e) => setNameDraft(e.target.value)}
-            onBlur={saveName}
-            disabled={savingName}
-            placeholder={t("workouts.workoutNamePlaceholder")}
-            className="max-w-md text-2xl font-bold h-auto py-1 border-0 px-0 shadow-none focus-visible:ring-0"
-          />
-        )}
-        <p className="text-sm text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>{formatShortDate(workout.startedAt)}</span>
-          {workout.planSessionId ? (
-            <Badge variant="secondary" className="text-xs font-normal">
-              {t("workouts.fromPlanBadge")}
-            </Badge>
-          ) : null}
-          {workout.completedAt ? (
-            <>
-              <span className="inline-flex items-center gap-1 text-green-600">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {t("workouts.sessionComplete")}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" />
-                {formatDuration(workout.durationSeconds)}
-              </span>
-            </>
-          ) : (
-            <span className="inline-flex items-center gap-1 font-mono tabular-nums text-foreground">
-              <Timer className="h-3.5 w-3.5 text-primary" />
-              {elapsedLabel}
-            </span>
-          )}
-        </p>
-      </div>
 
-      {isActive && workout.workoutExercises.length > 0 ? (
-        <WorkoutProgressCard progress={progress} weightLabel={weightLabel} />
-      ) : null}
+        <div className="mt-6 lg:mt-10">
+          {workout.completedAt ? (
+            <FitTitle max={148}>{name}</FitTitle>
+          ) : (
+            <>
+              <h1 className="sr-only">{name}</h1>
+              <div
+                className="fit-title fit-title-input"
+                style={{ ["--len" as string]: Math.max(5, nameDraft.length || 12), ["--max" as string]: "120px" }}
+              >
+                <input
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  onBlur={saveName}
+                  disabled={savingName}
+                  placeholder={t("workouts.workoutNamePlaceholder")}
+                  aria-label={t("workouts.workoutNamePlaceholder")}
+                  className="big-field"
+                />
+              </div>
+            </>
+          )}
+          <p className="mt-1 text-[1.0625rem] font-semibold">
+            {formatShortDate(workout.startedAt)}
+            {workout.completedAt ? `, ${formatDuration(workout.durationSeconds)}` : ""}
+          </p>
+        </div>
+
+        <div className="mt-8 grid items-end gap-6 sm:grid-cols-[1fr_auto]">
+          {workout.workoutExercises.length > 0 ? (
+            <WorkoutProgressBar
+              exercises={exerciseIds
+                .map((id) => workout.workoutExercises.find((we) => we.id === id))
+                .filter((we): we is WorkoutExerciseData => !!we)}
+              progress={progress}
+              weightLabel={weightLabel}
+              hue={tone.ink}
+            />
+          ) : (
+            <span />
+          )}
+          {isActive ? (
+            <p className="font-display text-6xl leading-none font-extrabold max-sm:row-start-1 lg:text-8xl">
+              {elapsedLabel}
+            </p>
+          ) : null}
+        </div>
+      </header>
 
       {workout.completedAt && workout.notes?.trim() ? (
-        <p data-glass className="whitespace-pre-line rounded-2xl px-4 py-3 text-sm text-[var(--sys-label2)]">
+        <p className="max-w-[60ch] px-1 py-3 text-xl leading-snug font-medium whitespace-pre-line">
           {workout.notes}
         </p>
       ) : null}
@@ -1993,28 +1974,23 @@ export function WorkoutDetail({
       ) : null}
 
       {useLocalWrites && isActive ? (
-        <p
-          className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-sm text-amber-950 dark:text-amber-100"
-          role="status"
-        >
+        <p className="rounded-[20px] bg-[#ffc21a] px-4 py-3 text-[0.9375rem] font-medium text-[#0b0c0f]" role="status">
           {t("workouts.offlineModeBanner")}
         </p>
       ) : null}
 
       {workout.workoutExercises.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-            <p className="text-sm text-muted-foreground">{t("workouts.emptyExercises")}</p>
-            {isActive && (
-              <Button onClick={() => setPickerOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                {t("workouts.addExercise")}
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+        <div className="space-y-5 px-1 py-8">
+          <p className="section-title max-w-md">{t("workouts.emptyExercises")}</p>
+          {isActive && (
+            <Button size="lg" onClick={() => setPickerOpen(true)}>
+              <Plus />
+              {t("workouts.addExercise")}
+            </Button>
+          )}
+        </div>
       ) : (
-        <div className="space-y-4">
+        <div className={cn("space-y-3", !isActive && "lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0")}>
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
@@ -2059,8 +2035,8 @@ export function WorkoutDetail({
           </DndContext>
 
           {isActive && (
-            <Button variant="secondary" className="w-full sm:w-auto" onClick={() => setPickerOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" />
+            <Button variant="secondary" size="lg" className="w-full" onClick={() => setPickerOpen(true)}>
+              <Plus />
               {t("workouts.addExercise")}
             </Button>
           )}
@@ -2068,14 +2044,14 @@ export function WorkoutDetail({
       )}
 
       {isActive ? (
-        <div className="space-y-2 border-t border-border/60 pt-5">
+        <div className="space-y-2 pt-8">
           <Button
-            className="w-full font-semibold"
+            className="w-full"
             size="lg"
             onClick={completeWorkout}
             disabled={completing || cancelling}
           >
-            <CheckCircle2 className="mr-2 h-4 w-4" />
+            <Check />
             {completing ? t("workouts.finishing") : t("workouts.finishWorkout")}
           </Button>
           {/* Fixing a checkmarked set mid-workout, not only after finishing. */}
@@ -2086,11 +2062,11 @@ export function WorkoutDetail({
             onClick={() => void cancelWorkout()}
             disabled={completing || cancelling}
           >
-            <X className="mr-2 h-4 w-4" />
+            <X />
             {cancelling ? t("workouts.cancellingWorkout") : t("workouts.cancelWorkout")}
           </Button>
-          <details className="group rounded-xl px-1 pt-2 text-xs text-muted-foreground">
-            <summary className="cursor-pointer list-none text-center underline-offset-4 hover:underline">
+          <details className="mx-auto max-w-prose px-1 pt-2 text-sm text-ink2">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center font-medium underline-offset-4 hover:underline">
               {t("workouts.timerInfo")}
             </summary>
             <div className="mt-2 space-y-1">
@@ -2116,78 +2092,63 @@ export function WorkoutDetail({
       >
         {/* Focus the done button, not the note field: on a phone a focused
             textarea would pop the keyboard over the summary. */}
-        <DialogContent className="overflow-hidden sm:max-w-md" initialFocus={summaryDoneRef}>
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 -top-24 h-48 bg-[radial-gradient(closest-side,color-mix(in_oklch,var(--primary)_35%,transparent),transparent)]"
-          />
-          <DialogHeader className="relative items-center text-center">
-            <div className="mb-1 flex h-14 w-14 items-center justify-center rounded-full bg-primary/15 ring-1 ring-primary/40">
-              <CheckCircle2 className="h-7 w-7 text-primary" />
-            </div>
-            <DialogTitle className="text-2xl">{t("workouts.summaryHeadline")}</DialogTitle>
-            <DialogDescription>{t("workouts.sessionSummaryTitle")}</DialogDescription>
-          </DialogHeader>
+        <DialogContent className="tone p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:max-w-lg sm:pb-3" style={toneVars(tone)} initialFocus={summaryDoneRef} showCloseButton={false}>
           {completionSummary ? (
-            <div className="relative space-y-4">
-              <dl className="grid grid-cols-3 gap-2">
-                {[
-                  {
-                    label: t("workouts.summaryDuration"),
-                    value: formatDuration(completionSummary.durationSeconds ?? workout.durationSeconds),
-                  },
-                  { label: t("workouts.summarySets"), value: String(progress.completedSets) },
-                  {
-                    label: t("workouts.summaryVolume"),
-                    value: `${Math.round(completionSummary.currentVolume).toLocaleString()} ${weightLabel}`,
-                  },
-                ].map((stat) => (
-                  <div key={stat.label} className="rounded-xl bg-muted/60 px-2 py-3 text-center">
-                    <dt className="text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground">
-                      {stat.label}
-                    </dt>
-                    <dd className="mt-1 truncate font-display text-lg font-bold tabular-nums">
-                      {stat.value}
+            <div className="space-y-4">
+              <div className="field !rounded-[24px] p-6">
+                <DialogTitle className="fit-title !pr-0" style={{ ["--len" as string]: 8, ["--max" as string]: "72px" }}>
+                  <span>{t("workouts.summaryHeadline")}</span>
+                </DialogTitle>
+                <DialogDescription className="mt-2 text-[1.0625rem] font-semibold text-tone-ink">
+                  {t("workouts.sessionSummaryTitle")}
+                </DialogDescription>
+                <BarbellSide
+                  className="mt-6 !h-20"
+                  plates={workout.workoutExercises.map((we) => ({ key: we.id, hue: tone.ink, title: we.exercise.name }))}
+                />
+                <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5">
+                  <div className="col-span-2">
+                    <dd className="font-display text-5xl leading-none font-extrabold">
+                      <CountUp value={Math.round(completionSummary.currentVolume)} /> {weightLabel}
                     </dd>
+                    <dt className="mt-1.5 font-semibold">
+                      {t("workouts.summaryVolume")}
+                      {completionSummary.hasPrevious
+                        ? `, ${completionSummary.volumeDelta >= 0 ? "+" : ""}${Math.round(completionSummary.volumeDelta).toLocaleString()} ${weightLabel}${
+                            completionSummary.volumeDeltaPct != null
+                              ? ` (${completionSummary.volumeDeltaPct > 0 ? "+" : ""}${completionSummary.volumeDeltaPct.toFixed(1)} %)`
+                              : ""
+                          } ${t("workouts.summaryVsLast")}`
+                        : ""}
+                    </dt>
                   </div>
-                ))}
-              </dl>
-              {completionSummary.hasPrevious ? (
-                <p className="text-center text-sm">
-                  <span
-                    className={cn(
-                      "mr-1.5 inline-flex rounded-full px-2 py-0.5 font-semibold tabular-nums",
-                      completionSummary.volumeDelta >= 0
-                        ? "bg-primary/15 text-primary"
-                        : "bg-destructive/15 text-destructive"
-                    )}
-                  >
-                    {completionSummary.volumeDelta >= 0 ? "+" : ""}
-                    {Math.round(completionSummary.volumeDelta).toLocaleString()} {weightLabel}
-                    {completionSummary.volumeDeltaPct != null
-                      ? ` (${completionSummary.volumeDeltaPct > 0 ? "+" : ""}${completionSummary.volumeDeltaPct.toFixed(1)} %)`
-                      : ""}
-                  </span>
-                  <span className="text-muted-foreground">{t("workouts.summaryVsLast")}</span>
-                </p>
-              ) : (
-                <p className="text-center text-sm text-muted-foreground">
-                  {t("workouts.sessionSummaryNoPrevious")}
-                </p>
-              )}
+                  <div>
+                    <dd className="font-display text-3xl leading-none font-extrabold">
+                      <CountUp value={progress.completedSets} />
+                    </dd>
+                    <dt className="mt-1.5 font-semibold">{t("workouts.summarySets")}</dt>
+                  </div>
+                  <div>
+                    <dd className="font-display text-3xl leading-none font-extrabold">
+                      {formatDuration(completionSummary.durationSeconds ?? workout.durationSeconds)}
+                    </dd>
+                    <dt className="mt-1.5 font-semibold">{t("workouts.summaryDuration")}</dt>
+                  </div>
+                </dl>
+              </div>
+              <div className="space-y-4 px-3">
+              {!completionSummary.hasPrevious ? (
+                <p className="text-ink2">{t("workouts.sessionSummaryNoPrevious")}</p>
+              ) : null}
               {completionSummary.records && completionSummary.records.length > 0 ? (
-                <div className="space-y-1.5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    🏆 {t("workouts.summaryRecords")}
-                  </p>
-                  <ul className="space-y-1">
+                <div>
+                  <h3 className="section-title">{t("workouts.summaryRecords")}</h3>
+                  <ul className="mt-2 space-y-1">
                     {completionSummary.records.map((r, i) => (
-                      <li
-                        key={`${r.exerciseName}-${i}`}
-                        className="flex items-center justify-between gap-3 rounded-lg bg-primary/10 px-3 py-2 text-sm"
-                      >
-                        <span className="min-w-0 truncate font-medium">{r.exerciseName}</span>
-                        <span className="shrink-0 font-display font-bold tabular-nums text-primary">
+                      <li key={`${r.exerciseName}-${i}`} className="flex min-h-12 items-center gap-3">
+                        <Plate tone={tone} label="PR" className="h-10 w-10" />
+                        <span className="min-w-0 flex-1 truncate font-semibold">{r.exerciseName}</span>
+                        <span className="shrink-0 font-bold tabular-nums">
                           {r.weight.toLocaleString()} {weightLabel} × {r.reps}
                         </span>
                       </li>
@@ -2205,7 +2166,8 @@ export function WorkoutDetail({
               />
               <Button
                 ref={summaryDoneRef}
-                className="w-full"
+                // Sticky: it has the focus, and must not scroll the headline away to be seen.
+                className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-10 w-full shadow-[0_0_0_12px_var(--popover)]"
                 size="lg"
                 disabled={savingSummaryNote}
                 onClick={() => void closeSummary()}
@@ -2214,6 +2176,7 @@ export function WorkoutDetail({
                   ? t("workouts.summaryNoteSave")
                   : t("workouts.summaryDone")}
               </Button>
+              </div>
             </div>
           ) : null}
         </DialogContent>

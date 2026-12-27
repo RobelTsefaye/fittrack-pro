@@ -1,13 +1,14 @@
 "use client";
 
 import { Capacitor } from "@capacitor/core";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import Link from "@/components/app-link";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, ArrowLeft, Bike, CheckCircle2, Flame, Footprints, HeartPulse, PersonStanding, PictureInPicture2, Timer as TimerIcon, X } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Activity, ArrowLeft, Bike, Check, Footprints, PersonStanding, PictureInPicture2 } from "lucide-react";
+import { BackButton } from "@/components/layout/back-button";
+import { FitTitle } from "@/components/plate/fit-title";
+import { Button } from "@/components/ui/button";
+import { Choice } from "@/components/ui/choice";
+import { STEEL, splitTone, toneVars } from "@/lib/split-hue";
 import { ROUTES } from "@/lib/constants";
 import { useI18n } from "@/lib/i18n-provider";
 import {
@@ -43,6 +44,13 @@ const ZONE_COLORS: Record<HeartRateZone, string> = {
   5: "#FF5A5A",
 };
 
+const ACTIVITIES: Array<{ type: CardioActivityType; Icon: typeof Footprints; labelKey: string }> = [
+  { type: "running", Icon: Footprints, labelKey: "cardio.running" },
+  { type: "cycling", Icon: Bike, labelKey: "cardio.cycling" },
+  { type: "elliptical", Icon: Activity, labelKey: "cardio.crosstrainer" },
+  { type: "walking", Icon: PersonStanding, labelKey: "cardio.walking" },
+];
+
 function formatElapsed(seconds: number) {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
@@ -75,7 +83,7 @@ export default function CardioWorkoutPage() {
     () => Capacitor.isNativePlatform(),
     () => true
   );
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const live = useCardioLive();
   /** Set once this page's own picker starts a session — but the live view
@@ -230,89 +238,113 @@ export default function CardioWorkoutPage() {
   // ── Activity picker ─────────────────────────────────────────────────
   if (!isLive) {
     return (
-      <div className="mx-auto max-w-md space-y-6">
-        <Link
-          href={ROUTES.workouts}
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "inline-flex gap-1 -ml-2 px-2")}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("cardio.backToWorkouts")}
-        </Link>
-
+      <div className="tone max-w-2xl" style={toneVars(splitTone("cardio"))}>
         {step === "pick" ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("cardio.pickTitle")}</CardTitle>
-              <CardDescription>{t("cardio.pickSubtitle")}</CardDescription>
-              {!isNative ? (
-                <p className="mt-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-                  {t("cardio.needsNativeApp")}
+          <>
+            <BackButton href={ROUTES.workouts} />
+            <h1 className="page-title">{t("cardio.pickTitle")}</h1>
+            <p className="mt-3 max-w-[48ch] text-ink2">
+              {isNative ? t("cardio.pickSubtitle") : t("cardio.needsNativeApp")}
+            </p>
+            <div className="bands mt-7">
+              {ACTIVITIES.map(({ type, Icon, labelKey }, i) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => handlePick(type)}
+                  className="band cardio-band w-full text-left"
+                  style={{ "--i": i } as CSSProperties}
+                >
+                  <FitTitle as="span" max={36}>
+                    {t(labelKey)}
+                  </FitTitle>
+                  <Icon className="h-9 w-9 shrink-0" strokeWidth={2.2} />
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="space-y-8">
+            <div>
+              <Button
+                variant="outline"
+                size="icon"
+                className="mb-5 flex"
+                aria-label={t("cardio.back")}
+                onClick={() => setStep("pick")}
+              >
+                <ArrowLeft />
+              </Button>
+              <h1 className="page-title">
+                {t(ACTIVITIES.find((a) => a.type === selectedType)?.labelKey ?? "cardio.configTitle")}
+              </h1>
+              <p className="mt-3 max-w-[48ch] text-ink2">
+                {selectedType === "walking" ? t("cardio.configSubtitleWalking") : t("cardio.configSubtitle")}
+              </p>
+            </div>
+            {selectedType !== "elliptical" ? (
+              <Choice
+                label={t("cardio.locationLabel")}
+                value={isIndoor ? "in" : "out"}
+                onChange={(v) => setIsIndoor(v === "in")}
+                options={[
+                  { value: "out", label: t("cardio.outdoor") },
+                  { value: "in", label: t("cardio.indoor") },
+                ]}
+              />
+            ) : null}
+            {selectedType === "walking" ? (
+              <Choice
+                label={t("cardio.stepGoalLabel")}
+                value={stepGoal}
+                onChange={setStepGoal}
+                options={[
+                  { value: null, label: t("cardio.stepGoalNone") },
+                  ...[5000, 8000, 10000, 12000, 15000].map((g) => ({
+                    value: g,
+                    label: g.toLocaleString(locale),
+                  })),
+                ]}
+              />
+            ) : (
+              <>
+                <Choice
+                  label={t("cardio.durationLabel")}
+                  value={durationMinutes}
+                  onChange={setDurationMinutes}
+                  options={[
+                    { value: null, label: t("cardio.durationFree") },
+                    ...[30, 45, 60, 75, 90].map((m) => ({
+                      value: m,
+                      label: t("cardio.durationMinutes", { minutes: m }),
+                    })),
+                  ]}
+                />
+                <Choice<HeartRateZone | null>
+                  label={t("cardio.targetZoneLabel")}
+                  value={targetZone}
+                  onChange={setTargetZone}
+                  options={[
+                    { value: null, label: t("cardio.targetZoneNone") },
+                    ...([1, 2, 3, 4, 5] as HeartRateZone[]).map((z) => ({
+                      value: z,
+                      label: t("cardio.zoneLabel", { zone: z }),
+                    })),
+                  ]}
+                />
+              </>
+            )}
+            <div className="space-y-3">
+              {error ? (
+                <p role="alert" className="rounded-[18px] bg-destructive/12 px-4 py-3 font-medium text-destructive">
+                  {error}
                 </p>
               ) : null}
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Button className="w-full justify-start gap-3" size="lg" variant="outline" onClick={() => handlePick("running")}>
-                <Footprints className="h-5 w-5" />{t("cardio.running")}
+              <Button className="w-full" size="lg" disabled={starting} onClick={() => void handleStart()}>
+                {starting ? t("cardio.starting") : t("cardio.start")}
               </Button>
-              <Button className="w-full justify-start gap-3" size="lg" variant="outline" onClick={() => handlePick("cycling")}>
-                <Bike className="h-5 w-5" />{t("cardio.cycling")}
-              </Button>
-              <Button className="w-full justify-start gap-3" size="lg" variant="outline" onClick={() => handlePick("elliptical")}>
-                <Activity className="h-5 w-5" />{t("cardio.crosstrainer")}
-              </Button>
-              <Button className="w-full justify-start gap-3" size="lg" variant="outline" onClick={() => handlePick("walking")}>
-                <PersonStanding className="h-5 w-5" />{t("cardio.walking")}
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("cardio.configTitle")}</CardTitle>
-              <CardDescription>{selectedType === "walking" ? t("cardio.configSubtitleWalking") : t("cardio.configSubtitle")}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              {selectedType !== "elliptical" ? <div className="space-y-2">
-                <p className="text-sm font-medium">{t("cardio.locationLabel")}</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button variant={!isIndoor ? "default" : "outline"} onClick={() => setIsIndoor(false)}>{t("cardio.outdoor")}</Button>
-                  <Button variant={isIndoor ? "default" : "outline"} onClick={() => setIsIndoor(true)}>{t("cardio.indoor")}</Button>
-                </div>
-              </div> : null}
-              {selectedType === "walking" ? (
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">{t("cardio.stepGoalLabel")}</p>
-                  <div className="grid grid-cols-3 gap-2">
-                    <Button variant={stepGoal === null ? "default" : "outline"} onClick={() => setStepGoal(null)}>{t("cardio.stepGoalNone")}</Button>
-                    {[5000, 8000, 10000, 12000, 15000].map((g) => (
-                      <Button key={g} variant={stepGoal === g ? "default" : "outline"} onClick={() => setStepGoal(g)}>{g}</Button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium">{t("cardio.durationLabel")}</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      <Button variant={durationMinutes === null ? "default" : "outline"} onClick={() => setDurationMinutes(null)}>{t("cardio.durationFree")}</Button>
-                      {[30, 45, 60, 75, 90].map((m) => <Button key={m} variant={durationMinutes === m ? "default" : "outline"} onClick={() => setDurationMinutes(m)}>{t("cardio.durationMinutes", { minutes: m })}</Button>)}
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium">{t("cardio.targetZoneLabel")}</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      <Button variant={targetZone === null ? "default" : "outline"} onClick={() => setTargetZone(null)}>{t("cardio.targetZoneNone")}</Button>
-                      {([1, 2, 3, 4, 5] as HeartRateZone[]).map((z) => <Button key={z} variant={targetZone === z ? "default" : "outline"} onClick={() => setTargetZone(z)}>{t("cardio.zoneLabel", { zone: z })}</Button>)}
-                    </div>
-                  </div>
-                </>
-              )}
-              <Button className="w-full" size="lg" disabled={starting} onClick={() => void handleStart()}>{t("cardio.start")}</Button>
-              {starting ? <p className="text-center text-sm text-muted-foreground">{t("cardio.starting")}</p> : null}
-              {error ? <p className="text-sm text-destructive">{error}</p> : null}
-              <Button variant="ghost" className="w-full" onClick={() => setStep("pick")}>{t("cardio.back")}</Button>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         )}
       </div>
     );
@@ -320,7 +352,21 @@ export default function CardioWorkoutPage() {
 
   // ── Live view ────────────────────────────────────────────────────────
   const zone = live?.zone as HeartRateZone | undefined;
-  const zoneColor = zone ? ZONE_COLORS[zone] : "var(--muted-foreground)";
+  // The whole screen wears the zone's colour, so it reads from the treadmill's far end.
+  const tone = zone ? { hue: ZONE_COLORS[zone], ink: "#0b0c0f" } : live?.stepCount != null ? splitTone("cardio") : STEEL;
+  const steps = live?.stepCount;
+  const chips = live
+    ? [
+        live.targetZone
+          ? `${t("cardio.targetZoneChip", { zone: live.targetZone })}, ${heartRateZoneLabel(live.targetZone as HeartRateZone)}`
+          : null,
+        live.durationSeconds
+          ? t("cardio.remainingChip", {
+              time: formatElapsed(Math.max(0, live.durationSeconds - live.elapsedSeconds)),
+            })
+          : null,
+      ].filter((x) => x != null)
+    : [];
   /** Where exactly within the current zone's bpm range the live heart rate
    *  sits (0 = just entered the zone, 1 = about to cross into the next
    *  one) — drives the pointer on the zone band below. */
@@ -333,145 +379,109 @@ export default function CardioWorkoutPage() {
       : null;
 
   return (
-    <div className="mx-auto max-w-md space-y-6">
-      <Card className="overflow-hidden">
-        <CardContent className="space-y-6 pt-6">
-          {pipSupported ? (
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                size="icon-sm"
-                variant={pipActive ? "default" : "outline"}
-                disabled={pipStarting}
-                onClick={() => void togglePip()}
-                aria-label={pipActive ? t("cardio.pipStop") : t("cardio.pipStart")}
-                title={pipActive ? t("cardio.pipStop") : t("cardio.pipStart")}
-              >
-                <PictureInPicture2 className="h-4 w-4" />
-              </Button>
-            </div>
-          ) : null}
+    <section className="field cardio-live" style={toneVars(tone)}>
+      <div className="flex min-h-11 items-start gap-3">
+        <div className="min-w-0 flex-1 text-lg font-bold leading-snug">
+          {chips.map((c) => (
+            <p key={c}>{c}</p>
+          ))}
+        </div>
+        {pipSupported ? (
+          <button
+            type="button"
+            className="field-btn"
+            data-icon
+            data-solid={pipActive || undefined}
+            disabled={pipStarting}
+            onClick={() => void togglePip()}
+            aria-label={pipActive ? t("cardio.pipStop") : t("cardio.pipStart")}
+            title={pipActive ? t("cardio.pipStop") : t("cardio.pipStart")}
+          >
+            <PictureInPicture2 className="h-5 w-5" />
+          </button>
+        ) : null}
+      </div>
 
-          {!live ? (
-            <p className="text-center text-sm text-muted-foreground">{t("cardio.waitingForData")}</p>
-          ) : (
+      {!live ? (
+        <p className="section-title self-center">{t("cardio.waitingForData")}</p>
+      ) : (
+        <div className="self-center">
+          {steps != null ? (
             <>
-              {live.stepCount != null ? (
-                <div className="flex flex-col items-center gap-1.5">
-                  <span className="font-display text-6xl font-bold leading-none tabular-nums text-green-500">{live.stepCount}</span>
-                  <span className="text-sm font-semibold text-foreground">
-                    {live.stepGoal ? t("cardio.stepGoalChip", { goal: live.stepGoal }) : t("cardio.stepsLabel")}
-                  </span>
-                  {live.stepGoal ? (
-                    <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-green-500 transition-[width] duration-700 ease-out" style={{ width: `${Math.min(100, (live.stepCount / live.stepGoal) * 100)}%` }} />
-                    </div>
-                  ) : null}
-                </div>
-              ) : (
-                /* Zone — dominant, matches the Watch's own ZoneIndicatorView */
-                <div className="flex flex-col items-center gap-1.5">
-                <span
-                  className="font-display text-6xl font-bold leading-none tabular-nums"
-                  style={{ color: zoneColor }}
-                >
-                  {zone ?? "–"}
-                </span>
-                <span className="text-sm font-semibold text-foreground">
-                  {zone ? t("cardio.zoneLabel", { zone }) : t("cardio.noZone")}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {zone ? heartRateZoneLabel(zone) : t("cardio.noZoneHint")}
-                </span>
-
-                <div className="mt-3 flex w-full gap-1">
-                  {HEART_RATE_ZONE_BANDS.map((band) => {
-                    const isActive = band.zone === zone;
-                    return (
-                      <div
-                        key={band.zone}
-                        className="relative h-2 flex-1 rounded-full transition-opacity"
-                        style={{
-                          background: ZONE_COLORS[band.zone],
-                          opacity: isActive ? 1 : 0.25,
-                        }}
-                      >
-                        {isActive && zonePointerFraction != null ? (
-                          <div
-                            className="absolute -top-1.5 h-5 w-[3px] -translate-x-1/2 rounded-full bg-white transition-[left] duration-700 ease-out"
-                            style={{
-                              left: `${zonePointerFraction * 100}%`,
-                              boxShadow: "0 0 4px rgba(0,0,0,0.6)",
-                            }}
-                          />
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-                </div>
-              )}
-
-              {live && (live.targetZone || live.durationSeconds) ? (
-                <div className="flex justify-center gap-2">
-                  {live.targetZone ? (
-                    <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ background: `${ZONE_COLORS[live.targetZone as HeartRateZone]}20`, color: ZONE_COLORS[live.targetZone as HeartRateZone] }}>
-                      {t("cardio.targetZoneChip", { zone: live.targetZone })} · {heartRateZoneLabel(live.targetZone as HeartRateZone)}
-                    </span>
-                  ) : null}
-                  {live.durationSeconds ? (
-                    <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
-                      {t("cardio.remainingChip", { time: formatElapsed(Math.max(0, live.durationSeconds - live.elapsedSeconds)) })}
-                    </span>
-                  ) : null}
+              <p className="cardio-figure" style={{ "--len": String(steps).length } as CSSProperties}>
+                {steps.toLocaleString(locale)}
+              </p>
+              <p className="section-title">
+                {live.stepGoal ? t("cardio.stepGoalChip", { goal: live.stepGoal.toLocaleString(locale) }) : t("cardio.stepsLabel")}
+              </p>
+              {live.stepGoal ? (
+                <div className="cardio-track mt-5">
+                  <span
+                    data-on
+                    style={{ width: `${Math.min(100, (steps / live.stepGoal) * 100)}%` }}
+                  />
                 </div>
               ) : null}
-
-              {/* Secondary stats */}
-              <div className="grid grid-cols-3 gap-3 text-center">
-                <div>
-                  <TimerIcon className="mx-auto h-4 w-4 text-muted-foreground" />
-                  <p className="font-display mt-1 text-xl font-bold tabular-nums">
-                    {formatElapsed(live.elapsedSeconds)}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">{t("cardio.elapsedLabel")}</p>
-                </div>
-                <div>
-                  <HeartPulse className="mx-auto h-4 w-4 text-red-500" />
-                  <p className="font-display mt-1 text-xl font-bold tabular-nums">
-                    {Math.round(live.heartRate)}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">{t("cardio.heartRateLabel")}</p>
-                </div>
-                <div>
-                  <Flame className="mx-auto h-4 w-4 text-orange-500" />
-                  <p className="font-display mt-1 text-xl font-bold tabular-nums">
-                    {Math.round(live.activeCalories)}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">{t("cardio.caloriesLabel")}</p>
-                </div>
+            </>
+          ) : (
+            <>
+              {/* Below the first zone the heart rate itself is the news. */}
+              <p key={zone} className="cardio-figure" style={{ "--len": zone ? 1 : 3 } as CSSProperties}>
+                {zone ?? Math.round(live.heartRate)}
+              </p>
+              <p className="section-title">
+                {zone ? `${t("cardio.zoneLabel", { zone })}, ${heartRateZoneLabel(zone)}` : t("cardio.noZone")}
+              </p>
+              {zone ? null : <p className="mt-1 font-medium">{t("cardio.noZoneHint")}</p>}
+              <div className="mt-5 flex gap-1.5" aria-hidden>
+                {HEART_RATE_ZONE_BANDS.map((band) => (
+                  <div key={band.zone} className="cardio-track flex-1">
+                    {/* Zones behind you are full, the current one fills up to the next. */}
+                    <span
+                      style={{
+                        width: `${
+                          !zone || band.zone > zone
+                            ? 0
+                            : band.zone < zone
+                              ? 100
+                              : Math.max(8, (zonePointerFraction ?? 0) * 100)
+                        }%`,
+                      }}
+                    />
+                  </div>
+                ))}
               </div>
             </>
           )}
+        </div>
+      )}
 
-          <div className="flex gap-2">
-            <Button className="flex-1" size="lg" disabled={ending} onClick={() => void handleEnd(false)}>
-              <CheckCircle2 className="mr-2 h-4 w-4" />
-              {t("cardio.finish")}
-            </Button>
-            <Button
-              className="flex-1"
-              size="lg"
-              variant="outline"
-              disabled={ending}
-              onClick={() => void handleEnd(true)}
-            >
-              <X className="mr-2 h-4 w-4" />
-              {t("cardio.cancel")}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+      <div>
+        {live ? (
+          <dl className="cardio-stats">
+            {[
+              [t("cardio.elapsedLabel"), formatElapsed(live.elapsedSeconds)],
+              [t("cardio.heartRateLabel"), Math.round(live.heartRate)],
+              [t("cardio.caloriesLabel"), Math.round(live.activeCalories)],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {error ? <p className="mb-3 font-semibold">{error}</p> : null}
+        <div className="flex gap-2.5">
+          <button type="button" className="field-btn !h-15 flex-1" data-solid disabled={ending} onClick={() => void handleEnd(false)}>
+            <Check className="h-5 w-5" strokeWidth={2.6} />
+            {t("cardio.finish")}
+          </button>
+          <button type="button" className="field-btn !h-15" disabled={ending} onClick={() => void handleEnd(true)}>
+            {t("cardio.cancel")}
+          </button>
+        </div>
+      </div>
+    </section>
   );
 }

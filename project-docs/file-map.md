@@ -112,6 +112,8 @@ FitnessApp/
 │   │   │   │   ├── exercise-picker-dialog.tsx
 │   │   │   │   ├── rest-timer-bar.tsx
 │   │   │   │   ├── set-row.tsx
+│   │   │   │   ├── today-hero.tsx        # Opening screen with the 3D barbell
+│   │   │   │   ├── week-strip.tsx
 │   │   │   │   ├── workout-detail.tsx
 │   │   │   │   └── workout-history-list.tsx
 │   │   │   ├── hooks/               # useRestTimer, useWorkoutTimer
@@ -121,7 +123,7 @@ FitnessApp/
 │   │   │   ├── components/
 │   │   │   │   ├── exercise-card.tsx
 │   │   │   │   ├── exercise-detail-view.tsx
-│   │   │   │   ├── exercise-progress-chart.tsx
+│   │   │   │   ├── exercise-charts.tsx     # Strength curve + volume bars (own SVG)
 │   │   │   │   └── ...
 │   │   │   ├── actions/
 │   │   │   └── schemas.ts
@@ -172,5 +174,6 @@ FitnessApp/
 - **components/ui/** holds shadcn/ui primitives (auto-generated)
 
 ## 3D (three.js)
+- `src/components/plate/barbell-scene.tsx`, `plate-3d.ts` — the week as a barbell on the start page, login and landing page (see `design.md`).
 - `src/components/pr-celebration.tsx` — `<PrCelebrationHost />` (mounted in `(app)/layout.tsx`): a 3D weight plate with sparks spins in when a set sets a new personal record. three.js is imported dynamically on the first record; skipped with `prefers-reduced-motion`.
 - `src/lib/pr-celebration.ts` — `celebratePersonalRecord()` fires the event; called from `set-row.tsx` next to the PR toast and haptics.

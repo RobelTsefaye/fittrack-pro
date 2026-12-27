@@ -15,7 +15,7 @@ const isNativeBuild = process.env.NATIVE_BUILD === "1";
 
 const nextConfig: NextConfig = {
   experimental: {
-    optimizePackageImports: ["lucide-react", "recharts"],
+    optimizePackageImports: ["lucide-react"],
   },
   // Allow mobile devices on local network during development
   ...(process.env.NODE_ENV === "development" && {

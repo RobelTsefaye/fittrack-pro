@@ -96,13 +96,13 @@ export function WorkoutShareButton({
       type="button"
       onClick={() => void handleShare()}
       className={cn(
-        "flex items-center gap-1.5 rounded-xl bg-[var(--sys-fill2)] px-3 py-2 text-sm font-semibold text-[var(--sys-label)] transition-all active:scale-95 hover:bg-[var(--sys-fill)]",
+        "field-btn",
         className
       )}
       aria-label={t("share.shareWorkout")}
     >
       {copied ? (
-        <Check className="h-4 w-4 text-green-500" />
+        <Check className="h-4 w-4 " />
       ) : (
         <Share2 className="h-4 w-4" />
       )}

@@ -2,12 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "@/components/app-link";
-import { ArrowLeft, TrendingUp } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { equipmentLabel, muscleGroupLabel } from "@/lib/muscle-group-label";
-import { cn } from "@/lib/utils";
+import { BackButton } from "@/components/layout/back-button";
+import { muscleTone, toneVars } from "@/lib/split-hue";
+import { ExerciseHero } from "./exercise-hero";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ROUTES, exercisePath } from "@/lib/constants";
 import { useI18n } from "@/lib/i18n-provider";
 import {
@@ -170,174 +168,106 @@ export function MostUsedExercisesView({ weightUnit }: MostUsedExercisesViewProps
 
   const selectedUsage = usage.find((u) => u.exercise.id === selectedId);
 
-  return (
-    <div className="space-y-6">
-      <Link
-        href={ROUTES.exercises}
-        className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "inline-flex gap-1 -ml-2")}
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t("exercises.detailBack")}
-      </Link>
+  const mostSets = Math.max(1, ...usage.map((u) => u.setCount));
+  const detailSkeleton = (
+    <div className="space-y-4" aria-hidden>
+      <div className="skeleton h-[28rem] !rounded-[36px]" />
+      <div className="skeleton h-72" />
+    </div>
+  );
 
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-          <TrendingUp className="h-7 w-7 text-primary" />
-          {t("exercises.mostUsedTitle")}
-        </h1>
-        <p className="text-muted-foreground mt-1">{t("exercises.mostUsedSubtitle")}</p>
-      </div>
+  return (
+    <div>
+      <BackButton href={ROUTES.exercises} />
+      <h1 className="page-title">{t("exercises.mostUsedTitle")}</h1>
 
       {usageLoading ? (
-        <div className="grid gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-4 space-y-2">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-16 animate-pulse rounded-lg bg-muted/80" />
+        <div className="mt-8">{detailSkeleton}</div>
+      ) : usageError ? (
+        <div className="mt-8 space-y-5">
+          <p className="section-title max-w-md">{t("common.loadFailed")}</p>
+          <Button
+            size="lg"
+            onClick={() => {
+              setUsageError(false);
+              setUsageLoading(true);
+              setUsageReload((k) => k + 1);
+            }}
+          >
+            {t("common.retry")}
+          </Button>
+        </div>
+      ) : usage.length === 0 ? (
+        <p className="mt-6 max-w-prose text-lg text-ink2">{t("exercises.mostUsedEmpty")}</p>
+      ) : (
+        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+          {/* A strip to swipe on the phone, a ranking with bars next to the details from lg. */}
+          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:sticky lg:top-0 lg:mx-0 lg:max-h-[calc(100dvh-3rem)] lg:flex-col lg:gap-1 lg:overflow-x-hidden lg:overflow-y-auto lg:px-0">
+            {usage.map((row) => (
+              <button
+                key={row.exercise.id}
+                type="button"
+                aria-pressed={row.exercise.id === selectedId}
+                onClick={() => setSelectedId(row.exercise.id)}
+                className="tone relative shrink-0 overflow-hidden rounded-[20px] bg-card px-4 py-3 text-left transition-colors aria-pressed:bg-tone aria-pressed:text-tone-ink lg:bg-transparent lg:hover:bg-card"
+                style={toneVars(muscleTone(row.exercise.muscleGroup))}
+              >
+                <span className="block truncate font-bold tracking-tight">{row.exercise.name}</span>
+                <span className="block text-sm opacity-80">{t("exercises.mostUsedSets", { count: row.setCount })}</span>
+                <span
+                  aria-hidden
+                  className="mt-2 hidden h-1.5 rounded-full bg-tone lg:block [[aria-pressed=true]>&]:bg-tone-ink"
+                  style={{ width: `${(row.setCount / mostSets) * 100}%` }}
+                />
+              </button>
             ))}
           </div>
-          <div className="lg:col-span-8 h-96 animate-pulse rounded-xl bg-muted/60" />
-        </div>
-      ) : usageError ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center gap-4 py-12">
-            <p className="text-sm text-muted-foreground text-center">{t("common.loadFailed")}</p>
-            <button
-              type="button"
-              className={cn(buttonVariants({ variant: "outline" }))}
-              onClick={() => {
-                setUsageError(false);
-                setUsageLoading(true);
-                setUsageReload((k) => k + 1);
-              }}
-            >
-              {t("common.retry")}
-            </button>
-          </CardContent>
-        </Card>
-      ) : usage.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            {t("exercises.mostUsedEmpty")}
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-          <div className="lg:col-span-4 space-y-2 lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto lg:pr-1">
-            {usage.map((row, index) => {
-              const active = row.exercise.id === selectedId;
-              return (
-                <div
-                  key={row.exercise.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setSelectedId(row.exercise.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelectedId(row.exercise.id);
-                    }
+
+          <div className="min-w-0">
+            {/* The error comes before the details: `meta` may still hold the previously selected
+                exercise's data, which would show exercise A's charts under exercise B's name. */}
+            {histError && !histLoading ? (
+              <div className="space-y-5">
+                <p className="section-title max-w-md">{t("common.loadFailed")}</p>
+                <Button
+                  size="lg"
+                  onClick={() => {
+                    setHistError(false);
+                    setLoadedId(null);
+                    setHistReload((k) => k + 1);
                   }}
-                  className={cn(
-                    "w-full text-left rounded-lg border p-3 transition-colors cursor-pointer",
-                    active
-                      ? "border-primary bg-primary/5 ring-2 ring-primary/20"
-                      : "border-border hover:bg-muted/50"
-                  )}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-mono text-muted-foreground tabular-nums w-6">
-                      {index + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        href={exercisePath(row.exercise.id)}
-                        className="font-medium truncate hover:underline underline-offset-2 block"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {row.exercise.name}
-                      </Link>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {t("exercises.mostUsedSets", { count: row.setCount })} ·{" "}
-                        {t("exercises.mostUsedWorkouts", { count: row.workoutCount })}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {t("exercises.lastPerformed")}:{" "}
-                        {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
-                          new Date(row.lastUsed)
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="lg:col-span-8 space-y-6 min-w-0">
-            {histLoading ? (
-              <div className="space-y-4">
-                <div className="h-8 w-48 animate-pulse rounded bg-muted" />
-                <div className="h-52 animate-pulse rounded-xl bg-muted/80" />
-                <div className="h-52 animate-pulse rounded-xl bg-muted/80" />
+                  {t("common.retry")}
+                </Button>
               </div>
-            ) : histError ? (
-              // Checked before the meta panel: `meta` may still hold the
-              // previously selected exercise's data, and rendering it here
-              // would show exercise A's charts under exercise B's identity.
-              <Card>
-                <CardContent className="flex flex-col items-center justify-center gap-4 py-12">
-                  <p className="text-sm text-muted-foreground text-center">{t("common.loadFailed")}</p>
-                  <button
-                    type="button"
-                    className={cn(buttonVariants({ variant: "outline" }))}
-                    onClick={() => {
-                      setHistError(false);
-                      setLoadedId(null);
-                      setHistReload((k) => k + 1);
-                    }}
-                  >
-                    {t("common.retry")}
-                  </button>
-                </CardContent>
-              </Card>
-            ) : !meta ? (
-              <div className="space-y-4">
-                <div className="h-8 w-48 animate-pulse rounded bg-muted" />
-                <div className="h-52 animate-pulse rounded-xl bg-muted/80" />
-                <div className="h-52 animate-pulse rounded-xl bg-muted/80" />
-              </div>
+            ) : histLoading || !meta ? (
+              detailSkeleton
             ) : (
-              <>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <h2 className="text-xl font-semibold tracking-tight">{meta.name}</h2>
-                    <div className="mt-1 flex flex-wrap gap-2">
-                      <Badge variant="secondary">{muscleGroupLabel(t, meta.muscleGroup)}</Badge>
-                      <Badge variant="outline">{equipmentLabel(t, meta.equipment)}</Badge>
-                    </div>
-                    {selectedUsage ? (
-                      <p className="text-sm text-muted-foreground mt-2">
-                        {t("exercises.mostUsedSets", { count: selectedUsage.setCount })} ·{" "}
-                        {t("exercises.mostUsedWorkouts", { count: selectedUsage.workoutCount })}
-                      </p>
-                    ) : null}
-                  </div>
-                  <Link
-                    href={exercisePath(selectedId!)}
-                    className={cn(buttonVariants({ variant: "outline" }), "shrink-0")}
-                  >
-                    {t("exercises.usageOpenFull")}
-                  </Link>
-                </div>
-
+              <div key={loadedId} className="tone page-in space-y-4" style={toneVars(muscleTone(meta.muscleGroup))}>
+                <ExerciseHero
+                  as="h2"
+                  name={meta.name}
+                  muscleGroup={meta.muscleGroup}
+                  equipment={meta.equipment}
+                  weightUnit={weightUnit}
+                  bestPr={bestPr}
+                  progress={progressBySession}
+                  note={
+                    selectedUsage
+                      ? `${t("exercises.mostUsedSets", { count: selectedUsage.setCount })}, ${t("exercises.mostUsedWorkouts", { count: selectedUsage.workoutCount })}`
+                      : undefined
+                  }
+                />
                 <ExerciseDetailAnalytics
                   weightUnit={weightUnit}
                   bestPr={bestPr}
-                  progressBySession={progressBySession}
                   volumeBySession={volumeBySession}
                   history={history}
                 />
-              </>
+                <Link href={exercisePath(selectedId!)} className={buttonVariants({ variant: "outline" })}>
+                  {t("exercises.usageOpenFull")}
+                </Link>
+              </div>
             )}
           </div>
         </div>

@@ -1,14 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import Link from "@/components/app-link";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { BackButton } from "@/components/layout/back-button";
+import { Plate } from "@/components/plate/plate";
+import { splitTone, toneVars } from "@/lib/split-hue";
 import { ROUTES } from "@/lib/constants";
 import { workoutHref } from "@/lib/workout-href";
 import { useI18n } from "@/lib/i18n-provider";
@@ -190,58 +187,58 @@ export default function NewWorkoutPage() {
     );
   }
 
+  const tone = splitTone(name);
+
   // ── New workout form ───────────────────────────────────────────────────
   return (
-    <div className="mx-auto max-w-md space-y-6">
-      <Link
-        href={ROUTES.workouts}
-        className={cn(
-          buttonVariants({ variant: "ghost", size: "sm" }),
-          "inline-flex gap-1 -ml-2 px-2"
-        )}
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t("workouts.backToWorkouts")}
-      </Link>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("workouts.newTitle")}</CardTitle>
-          <CardDescription>{t("workouts.newSubtitle")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleStart} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="workout-name">{t("workouts.name")}</Label>
-              <Input
-                id="workout-name"
-                placeholder={t("workouts.namePlaceholder")}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={100}
-                disabled={submitting}
-              />
-            </div>
-            {error ? (
-              <p className="text-sm text-destructive">{error}</p>
-            ) : null}
-            <Button type="submit" className="w-full" disabled={submitting}>
-              {submitting ? t("workouts.starting") : t("workouts.begin")}
-            </Button>
-            {/* Starting already falls back to offline automatically when there's
-                no connection; this stays as a quiet manual override. */}
-            <button
-              type="button"
-              className="w-full text-center text-xs text-muted-foreground underline-offset-4 hover:underline disabled:opacity-50"
-              disabled={submitting}
-              onClick={handleStartOfflineClick}
-              title={t("workouts.startOfflineHint")}
-            >
-              {t("workouts.startOffline")}
-            </button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+    <form
+      onSubmit={handleStart}
+      className="flex min-h-[calc(100dvh-var(--tab-bar-h)-9rem)] max-w-2xl flex-col"
+    >
+      <BackButton href={ROUTES.workouts} />
+      <h1 className="section-title">{t("workouts.newTitle")}</h1>
+      {/* The field takes the plate colour of the name while it is typed. */}
+      <div className="field new-workout" style={toneVars(tone)}>
+        <label htmlFor="workout-name" className="sr-only">
+          {t("workouts.name")}
+        </label>
+        <div className="fit-title fit-title-input" style={{ "--len": Math.max(5, name.length), "--max": "96px" } as CSSProperties}>
+          <input
+            id="workout-name"
+            className="big-field"
+            placeholder={t("workouts.nameShort")}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={100}
+            disabled={submitting}
+            autoComplete="off"
+            enterKeyHint="go"
+          />
+        </div>
+        <Plate tone={{ hue: tone.ink, ink: tone.hue }} className="new-workout-plate" />
+      </div>
+      {error ? (
+        <p role="alert" className="mt-4 font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <div className="mt-auto space-y-2 pt-6">
+        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+          {submitting ? t("workouts.starting") : t("workouts.begin")}
+        </Button>
+        {/* Starting already falls back to offline automatically when there's
+            no connection; this stays as a quiet manual override. */}
+        <Button
+          type="button"
+          variant="ghost"
+          className="w-full"
+          disabled={submitting}
+          onClick={handleStartOfflineClick}
+          title={t("workouts.startOfflineHint")}
+        >
+          {t("workouts.startOffline")}
+        </Button>
+      </div>
+    </form>
   );
 }

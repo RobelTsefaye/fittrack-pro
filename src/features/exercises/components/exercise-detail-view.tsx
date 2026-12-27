@@ -3,12 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "@/components/app-link";
 import { ArrowLeft } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { BackButton } from "@/components/layout/back-button";
+import { muscleTone, toneVars } from "@/lib/split-hue";
+import { ExerciseHero } from "./exercise-hero";
 import { ROUTES } from "@/lib/constants";
-import { equipmentLabel, muscleGroupLabel } from "@/lib/muscle-group-label";
-import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n-provider";
 import { saveExerciseDetailCache, loadExerciseDetailCache } from "@/lib/offline/screen-caches";
 import {
@@ -98,52 +96,40 @@ export function ExerciseDetailView({ exerciseId, weightUnit }: ExerciseDetailVie
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <div className="h-8 w-56 animate-pulse rounded bg-muted" />
-        <div className="h-48 animate-pulse rounded-xl bg-muted/80" />
+      <div className="space-y-4" aria-hidden>
+        <div className="skeleton -mx-2 h-[30rem] !rounded-[36px] lg:mx-0" />
+        <div className="skeleton h-72" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="space-y-4">
-        <Link
-          href={ROUTES.exercises}
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "inline-flex gap-1")}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("exercises.detailBack")}
-        </Link>
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-muted-foreground">{error}</CardContent>
-        </Card>
+      <div>
+        <BackButton href={ROUTES.exercises} />
+        <h1 className="section-title">{error}</h1>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <Link
-        href={ROUTES.exercises}
-        className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "inline-flex gap-1 -ml-2")}
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t("exercises.detailBack")}
-      </Link>
-
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{name}</h1>
-        <div className="mt-1 flex flex-wrap gap-2">
-          <Badge variant="secondary">{muscleGroupLabel(t, muscleGroup)}</Badge>
-          <Badge variant="outline">{equipmentLabel(t, equipment)}</Badge>
-        </div>
-      </div>
-
+    <div className="tone space-y-4" style={toneVars(muscleTone(muscleGroup))}>
+      <ExerciseHero
+        name={name}
+        muscleGroup={muscleGroup}
+        equipment={equipment}
+        weightUnit={weightUnit}
+        bestPr={bestPr}
+        progress={progressBySession}
+        actions={
+          <Link href={ROUTES.exercises} className="field-btn" data-icon aria-label={t("exercises.detailBack")}>
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+        }
+      />
       <ExerciseDetailAnalytics
         weightUnit={weightUnit}
         bestPr={bestPr}
-        progressBySession={progressBySession}
         volumeBySession={volumeBySession}
         history={history}
       />

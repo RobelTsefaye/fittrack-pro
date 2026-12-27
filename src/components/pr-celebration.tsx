@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import { PR_CELEBRATION_EVENT } from "@/lib/pr-celebration";
+import { createPlateKit, studioEnvironment } from "@/components/plate/plate-3d";
 
-const VOLT = 0xc8f53a;
 const DURATION = 2.8; // seconds
 
 /**
@@ -32,32 +32,21 @@ async function play(): Promise<void> {
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(
-    35,
-    window.innerWidth / window.innerHeight,
-    0.1,
-    50,
-  );
+  const env = studioEnvironment(THREE, renderer);
+  scene.environment = env.texture;
+  scene.environmentIntensity = 0.85;
+  const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 50);
   camera.position.set(0, 0, 9);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.8));
-  const key = new THREE.DirectionalLight(0xffffff, 2.2);
+  const key = new THREE.DirectionalLight(0xffffff, 2.8);
   key.position.set(3, 4, 6);
   scene.add(key);
-  const rim = new THREE.PointLight(VOLT, 30, 20);
-  rim.position.set(-3, -2, 4);
-  scene.add(rim);
 
-  // Plate: lathe profile (disc with a centre hole and a raised rim), axis turned towards the camera.
-  const profile = [
-    [0.3, -0.16], [0.3, 0.16], [0.42, 0.16], [0.42, 0.1], [0.9, 0.1], [0.9, 0.18],
-    [1, 0.18], [1, -0.18], [0.9, -0.18], [0.9, -0.1], [0.42, -0.1], [0.42, -0.16], [0.3, -0.16],
-  ].map(([x, y]) => new THREE.Vector2(x, y));
-  const plateMat = new THREE.MeshStandardMaterial({
-    color: VOLT, metalness: 0.65, roughness: 0.28, emissive: VOLT, emissiveIntensity: 0.18,
-    transparent: true,
-  });
-  const plate = new THREE.Mesh(new THREE.LatheGeometry(profile, 56), plateMat);
-  plate.rotation.x = Math.PI / 2;
+  // The plate of the training that is open right now.
+  const field = document.querySelector("#main-content .field");
+  const hue = (field && getComputedStyle(field).getPropertyValue("--tone").trim()) || "#ffc21a";
+  const kit = createPlateKit(THREE);
+  const plate = kit.plate(hue, "PR");
+  plate.rotation.y = -Math.PI / 2; // its face towards the camera
   const pivot = new THREE.Group();
   pivot.add(plate);
   pivot.position.y = 0.4;
@@ -75,7 +64,7 @@ async function play(): Promise<void> {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  const sparkMat = new THREE.PointsMaterial({ color: 0xf4ffd0, size: 0.07, transparent: true, opacity: 1 });
+  const sparkMat = new THREE.PointsMaterial({ color: hue, size: 0.09, transparent: true, opacity: 1 });
   const sparks = new THREE.Points(geo, sparkMat);
   scene.add(sparks);
 
@@ -93,8 +82,7 @@ async function play(): Promise<void> {
       pivot.rotation.x = Math.sin(t * 2) * 0.12;
       pivot.position.y = 0.4 + Math.sin(t * 2.4) * 0.08;
       const fade = t > 2.2 ? 1 - (t - 2.2) / (DURATION - 2.2) : 1;
-      plateMat.opacity = fade;
-      sparkMat.opacity = fade;
+      canvas.style.opacity = String(fade);
       const p = geo.attributes.position as InstanceType<typeof THREE.BufferAttribute>;
       const dt = 1 / 60;
       for (let i = 0; i < N; i++) {
@@ -108,11 +96,10 @@ async function play(): Promise<void> {
     requestAnimationFrame(frame);
   });
 
-  scene.traverse((o) => {
-    const m = o as { geometry?: { dispose(): void }; material?: { dispose(): void } };
-    m.geometry?.dispose();
-    m.material?.dispose();
-  });
+  geo.dispose();
+  sparkMat.dispose();
+  kit.dispose();
+  env.dispose();
   renderer.dispose();
   renderer.forceContextLoss();
   canvas.remove();

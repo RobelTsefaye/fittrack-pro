@@ -19,41 +19,30 @@ export function AppShell({
   // Keyed by the path, so every page change rises in once.
   const pathname = usePathname();
   return (
-    <div className="relative flex h-dvh max-h-dvh min-h-dvh overflow-hidden bg-background">
-      {/* Ambient aurora + grid backdrop (dark mode, purely decorative) */}
-      <div aria-hidden className="app-aurora" />
-
-      {/* ── Desktop sidebar (≥ lg); phones/tablets use the bottom tab bar ── */}
-      <div className="relative z-20 hidden lg:flex">
+    <div className="app-root relative flex h-dvh max-h-dvh min-h-dvh overflow-hidden bg-background">
+      {/* Desktop sidebar (≥ lg); phones and tablets use the bottom tab bar. */}
+      <div className="hidden lg:flex">
         <Sidebar />
       </div>
 
-      {/* ── Main column ──────────────────────────────────── */}
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <CardioLiveProvider>
-        <RestTimerProvider>
-
-          {/* Mobile top bar */}
-          <MobileTopBar />
-
-          {/* Active workout strip */}
-          <ActiveWorkoutBanner initialActive={initialActiveWorkout} />
-          <CardioActiveBanner />
-
-          {/* Scrollable content */}
-          <main
-            id="main-content"
-            className="main-scroll flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pt-2 pb-5 sm:px-6 md:px-8 md:pt-4 md:pb-7 lg:px-10 lg:pt-8 tab-bar-safe"
-          >
-            <div key={pathname} className="page-in mx-auto w-full max-w-5xl xl:max-w-6xl">
-              {children}
-            </div>
-          </main>
-
-          {/* Bottom tab bar */}
-          <BottomTabBar />
-
-        </RestTimerProvider>
+          <RestTimerProvider>
+            {/* Lies over the content and only shows once a page's own title has scrolled away. */}
+            <MobileTopBar />
+            <main
+              id="main-content"
+              className="main-scroll page-top tab-bar-safe flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 sm:px-6 md:px-8 lg:pr-5 lg:pl-1"
+            >
+              <div key={pathname} className="page-in mx-auto w-full max-w-[1180px]">
+                {children}
+              </div>
+            </main>
+            {/* A running session docks above the tab bar. */}
+            <ActiveWorkoutBanner initialActive={initialActiveWorkout} />
+            <CardioActiveBanner />
+            <BottomTabBar />
+          </RestTimerProvider>
         </CardioLiveProvider>
       </div>
     </div>

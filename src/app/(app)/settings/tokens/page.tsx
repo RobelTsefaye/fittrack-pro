@@ -8,10 +8,10 @@ export default function TokenSettingsPage() {
   return (
     <RequireAuth>
       <BackButton href="/settings" />
-      <div className="space-y-5">
+      <div className="max-w-2xl space-y-6">
         <div>
           <h1 className="page-title">{t("settings.apiTokensTitle")}</h1>
-          <p className="mt-0.5 text-sm text-[var(--sys-label2)]">{t("settings.apiTokensDesc")}</p>
+          <p className="mt-3 max-w-[52ch] text-ink2">{t("settings.apiTokensDesc")}</p>
         </div>
         <ApiTokensCard />
       </div>

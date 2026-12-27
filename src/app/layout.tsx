@@ -1,27 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Barlow_Condensed } from "next/font/google";
+import { Mona_Sans } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { I18nProvider } from "@/lib/i18n-provider";
 import { getMessages } from "@/lib/i18n-server";
 import { resolveAppLocale } from "@/lib/i18n-resolve";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+/* One family for everything. Its width axis carries the hierarchy: names and
+   numbers are set wide (125 %), running text at normal width. */
+const mona = Mona_Sans({
+  variable: "--font-mona",
   subsets: ["latin", "latin-ext"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin", "latin-ext"],
-});
-
-/* Barlow Condensed — for large metric numerals (stat cards, big numbers).
-   Athletic, precise, distinctive without being decorative. */
-const barlowCondensed = Barlow_Condensed({
-  variable: "--font-barlow-condensed",
-  subsets: ["latin"],
-  weight: ["600", "700"],
+  axes: ["wdth"],
 });
 
 export const viewport: Viewport = {
@@ -31,8 +21,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
-    { media: "(prefers-color-scheme: dark)", color: "#070708" },
+    { media: "(prefers-color-scheme: light)", color: "#eceef1" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0c0f" },
   ],
 };
 
@@ -74,7 +64,7 @@ export default async function RootLayout({
   const messages = getMessages(locale);
 
   return (
-    <html lang={locale} className={`${geistSans.variable} ${geistMono.variable} ${barlowCondensed.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang={locale} className={`${mona.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full flex flex-col">
         <Providers>
           <I18nProvider locale={locale} messages={messages}>

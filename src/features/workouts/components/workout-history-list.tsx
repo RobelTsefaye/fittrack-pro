@@ -1,11 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "@/components/app-link";
-import { Dumbbell, Plus, Trash2, ChevronRight, Clock, Layers } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
-import { ROUTES } from "@/lib/constants";
 import { workoutHref } from "@/lib/workout-href";
 import { useI18n } from "@/lib/i18n-provider";
 import { tryGetOfflineDb } from "@/lib/offline/db";
@@ -13,9 +11,10 @@ import { listOfflineOriginWorkouts } from "@/lib/offline/workout-offline-store";
 import { Capacitor } from "@capacitor/core";
 import { WatchConnectivity } from "@/lib/native/watch-connectivity";
 import type { WorkoutListItemDTO } from "@/features/workouts/workouts-list-data";
-import { splitHue } from "@/lib/split-hue";
-import { WeekHero } from "@/features/workouts/components/week-hero";
-import { TodayStart } from "@/features/workouts/components/today-start";
+import { splitTone, toneVars } from "@/lib/split-hue";
+import { Plate } from "@/components/plate/plate";
+import { TodayHero } from "@/features/workouts/components/today-hero";
+import { WeekStrip } from "@/features/workouts/components/week-strip";
 
 type WorkoutListItem = WorkoutListItemDTO;
 type NativeTerminalWorkout = {
@@ -31,8 +30,8 @@ type NativeTerminalWorkout = {
   }>;
 };
 
-function formatDay(iso: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(iso));
+function formatDay(iso: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
 }
 function formatTime(iso: string) {
   return new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(new Date(iso));
@@ -52,7 +51,7 @@ function sortWorkouts(data: WorkoutListItem[]) {
   });
 }
 
-function getTimePeriod(iso: string): "TODAY" | "THIS WEEK" | "LAST WEEK" | "EARLIER" {
+function getTimePeriod(iso: string): "today" | "thisWeek" | "lastWeek" | "earlier" {
   const date = new Date(iso);
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -62,25 +61,25 @@ function getTimePeriod(iso: string): "TODAY" | "THIS WEEK" | "LAST WEEK" | "EARL
   const lastWeekStart = new Date(thisWeekStart);
   lastWeekStart.setDate(thisWeekStart.getDate() - 7);
 
-  if (date >= todayStart) return "TODAY";
-  if (date >= thisWeekStart) return "THIS WEEK";
-  if (date >= lastWeekStart) return "LAST WEEK";
-  return "EARLIER";
+  if (date >= todayStart) return "today";
+  if (date >= thisWeekStart) return "thisWeek";
+  if (date >= lastWeekStart) return "lastWeek";
+  return "earlier";
 }
 
 function groupWorkouts(workouts: WorkoutListItem[]) {
-  const order: ("TODAY" | "THIS WEEK" | "LAST WEEK" | "EARLIER")[] = [
-    "TODAY",
-    "THIS WEEK",
-    "LAST WEEK",
-    "EARLIER",
+  const order: ("today" | "thisWeek" | "lastWeek" | "earlier")[] = [
+    "today",
+    "thisWeek",
+    "lastWeek",
+    "earlier",
   ];
   const map = new Map<string, WorkoutListItem[]>();
   for (const label of order) map.set(label, []);
 
   for (const w of workouts) {
     const ref = w.completedAt ?? w.startedAt;
-    const label = !w.completedAt ? "TODAY" : getTimePeriod(ref);
+    const label = !w.completedAt ? "today" : getTimePeriod(ref);
     map.get(label)!.push(w);
   }
 
@@ -177,7 +176,7 @@ async function mergeOfflineWorkouts(list: WorkoutListItem[]): Promise<WorkoutLis
 }
 
 export function WorkoutHistoryList({ initialWorkouts = [] }: { initialWorkouts?: WorkoutListItemDTO[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [workouts, setWorkouts] = useState<WorkoutListItem[]>(() => sortWorkouts(initialWorkouts));
   const [loading, setLoading] = useState(true);
@@ -249,81 +248,37 @@ export function WorkoutHistoryList({ initialWorkouts = [] }: { initialWorkouts?:
   const groups = groupWorkouts(workouts);
 
   return (
-    <div className="space-y-6">
-
-      {/* ── Page header ─────────────────────────── */}
-      <div className="flex items-start justify-between gap-4 px-0.5">
-        <h1 className="page-title">{t("workouts.title")}</h1>
-        <Link
-          href={ROUTES.newWorkout}
-          className="flex shrink-0 h-9 items-center gap-1.5 rounded-xl px-3.5 font-bold text-[13px] transition-opacity active:opacity-70"
-          style={{ background: "#D4FF3A", color: "#0A1300" }}
-        >
-          <Plus className="h-4 w-4" />
-          {t("workouts.startWorkout")}
-        </Link>
-      </div>
-
-      {!loading && <TodayStart workouts={workouts} />}
-      {!loading && workouts.length > 0 && <WeekHero workouts={workouts} />}
-
-      {/* ── Empty state ─────────────────────────── */}
-      {!loading && workouts.length === 0 && (
-        <div
-          className="flex flex-col items-center gap-4 rounded-[18px] py-16 px-6 text-center"
-          data-glass
-        >
-          <div
-            className="flex h-14 w-14 items-center justify-center rounded-2xl"
-            style={{ background: "rgba(255,255,255,0.06)" }}
-          >
-            <Dumbbell className="h-7 w-7" style={{ color: "#83838C" }} />
-          </div>
-          <div>
-            <p className="font-semibold text-[0.9375rem]">{t("workouts.noWorkouts")}</p>
-            <p className="mt-1 text-sm" style={{ color: "#9A9AA2" }}>{t("workouts.noWorkoutsHint")}</p>
-          </div>
-          <Link href={ROUTES.newWorkout}
-            className="flex h-10 w-full max-w-xs items-center justify-center gap-1.5 rounded-xl font-bold text-[15px]"
-            style={{ background: "#D4FF3A", color: "#0A1300" }}
-          >
-            <Plus className="h-4 w-4" />{t("workouts.startWorkout")}
-          </Link>
+    <div className="space-y-10 lg:space-y-14">
+      {loading && workouts.length === 0 ? (
+        <div className="space-y-8" aria-hidden>
+          <div className="today skeleton !rounded-[36px]" />
+          <div className="skeleton h-24" />
         </div>
+      ) : (
+        <>
+          <TodayHero workouts={workouts} />
+          {workouts.length > 0 ? (
+            <WeekStrip workouts={workouts} />
+          ) : (
+            <div className="max-w-md space-y-2">
+              <h2 className="section-title">{t("workouts.noWorkouts")}</h2>
+              <p className="text-ink2">{t("workouts.noWorkoutsHint")}</p>
+            </div>
+          )}
+        </>
       )}
 
-      {/* ── Loading skeleton ────────────────────── */}
-      {loading && (
-        <div className="space-y-4 animate-pulse">
-          {[...Array(3)].map((_, i) => (
-            <div key={i}
-              className="h-16 rounded-[14px]"
-              data-glass
-            />
-          ))}
-        </div>
-      )}
-
-      {/* ── Grouped sections ────────────────────── */}
-      {!loading && groups.map((group) => (
-        <section key={group.label} className="space-y-2">
-          <p
-            className="px-0.5 text-[11px] font-bold uppercase tracking-[0.08em]"
-            style={{ color: "#83838C" }}
-          >
-            {group.label}
-          </p>
-          <div
-            className="stagger-children overflow-hidden rounded-[16px]"
-            data-glass
-          >
-            {group.items.map((w, i) => {
+      {groups.map((group) => (
+        <section key={group.label} className="space-y-3">
+          <h2 className="section-title">{t(`workouts.period.${group.label}`)}</h2>
+          <div className="stagger-children grid grid-cols-[minmax(0,1fr)] gap-x-12 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+            {group.items.map((w) => {
               const isActive = !w.completedAt;
               const isAwaitingSync = w.id.startsWith("watch-offline:");
-              const exerciseCount = w.workoutExercises.length;
               const setCount = w.workoutExercises.reduce((n, we) => n + we.sets.length, 0);
               const dur = formatDuration(w.durationSeconds);
-              const hue = splitHue(w.name);
+              const tone = splitTone(w.name);
+              const names = w.workoutExercises.map((we) => we.exercise.name);
 
               return (
                 // A div with button semantics, not <button>: the row contains
@@ -333,14 +288,8 @@ export function WorkoutHistoryList({ initialWorkouts = [] }: { initialWorkouts?:
                   key={w.id}
                   role="button"
                   tabIndex={isAwaitingSync ? -1 : 0}
-                  className="workout-row group w-full cursor-pointer text-left"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    padding: "14px",
-                    borderTop: i > 0 ? "1px solid rgba(255,255,255,0.08)" : "none",
-                  }}
+                  className="row tone group cursor-pointer"
+                  style={toneVars(tone)}
                   aria-disabled={isAwaitingSync || undefined}
                   onClick={() => {
                     if (!isAwaitingSync) router.push(workoutHref(w.id));
@@ -353,121 +302,54 @@ export function WorkoutHistoryList({ initialWorkouts = [] }: { initialWorkouts?:
                     }
                   }}
                 >
-                  {/* Icon */}
-                  <div
-                    className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl"
-                    style={{
-                      background: isActive ? "rgba(212,255,58,0.14)" : `${hue}1f`,
-                      boxShadow: isActive ? undefined : `inset 0 0 0 1px ${hue}33`,
-                    }}
-                  >
-                    {isActive ? (
-                      <span
-                        className="h-2.5 w-2.5 rounded-full animate-pulse"
-                        style={{ background: "#D4FF3A", boxShadow: "0 0 8px #D4FF3A" }}
-                      />
-                    ) : (
-                      <Dumbbell
-                        className="h-4.5 w-4.5 h-[18px] w-[18px]"
-                        style={{ color: hue }}
-                        strokeWidth={1.8}
-                      />
-                    )}
-                  </div>
-
-                  {/* Content */}
+                  <Plate
+                    tone={tone}
+                    label={new Date(w.startedAt).getDate()}
+                    className="row-plate h-14 w-14"
+                  />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-[14px] font-semibold text-white">
-                        {w.name?.trim() || t("workouts.workoutFallback")}
-                      </span>
+                    <p className="flex items-center gap-2">
+                      <span className="row-name truncate">{w.name?.trim() || t("workouts.workoutFallback")}</span>
                       {isActive && (
-                        <span
-                          className="shrink-0 rounded-md px-1.5 py-[2px] text-[10px] font-bold uppercase tracking-[0.06em]"
-                          style={{
-                            background: "rgba(212,255,58,0.14)",
-                            color: "#D4FF3A",
-                          }}
-                        >
-                          LIVE
+                        <span className="shrink-0 rounded-full bg-tone px-2 py-0.5 text-xs font-bold text-tone-ink">
+                          {t("workouts.live")}
                         </span>
                       )}
                       {isAwaitingSync && (
-                        <span
-                          className="shrink-0 rounded-md px-1.5 py-[2px] text-[10px] font-bold uppercase tracking-[0.06em]"
-                          style={{ background: "rgba(255,184,77,0.14)", color: "#FFB84D" }}
-                        >
-                          SYNC
+                        <span className="shrink-0 rounded-full bg-[#ffc21a] px-2 py-0.5 text-xs font-bold text-[#0b0c0f]">
+                          Sync
                         </span>
                       )}
-                    </div>
-
-                    <p
-                      className="mt-0.5 text-[12px]"
-                      style={{ color: "#9A9AA2" }}
-                    >
-                      {isActive ? formatTime(w.startedAt) : formatDay(w.startedAt)}
                     </p>
-
-                    {w.workoutExercises.length > 0 && (
-                      <p
-                        className="mt-0.5 truncate text-[11px]"
-                        style={{ color: "#83838C" }}
-                      >
-                        {w.workoutExercises
-                          .slice(0, 4)
-                          .map((we) => we.exercise.name)
-                          .join(" · ")}
-                        {w.workoutExercises.length > 4 &&
-                          ` +${w.workoutExercises.length - 4}`}
-                      </p>
-                    )}
-
-                    <div
-                      className="mt-1 flex items-center gap-3 text-[11px]"
-                      style={{ color: "#83838C" }}
+                    <p className="mt-0.5 truncate text-sm text-ink2">
+                      {names.length > 0
+                        ? names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "")
+                        : formatDay(w.startedAt, locale)}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right text-sm tabular-nums">
+                    <p className="font-semibold">{isActive ? formatTime(w.startedAt) : dur}</p>
+                    <p className="mt-0.5 text-ink2">
+                      {setCount === 1 ? t("workouts.setOne") : t("workouts.setMany", { count: setCount })}
+                    </p>
+                  </div>
+                  {!isActive && !isAwaitingSync && (
+                    // Pointer devices only; on the phone a workout is deleted from its own page.
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="absolute top-1/2 right-3 hidden -translate-y-1/2 bg-card opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:hover)]:inline-flex"
+                      disabled={deletingId === w.id}
+                      aria-label={t("workouts.deleteCompletedAria")}
+                      onClick={(e) => {
+                        e.preventDefault(); e.stopPropagation();
+                        void deleteCompletedWorkout(w.id);
+                      }}
                     >
-                      {exerciseCount > 0 && (
-                        <span className="flex items-center gap-1">
-                          <Layers className="h-3 w-3" />
-                          {exerciseCount}
-                        </span>
-                      )}
-                      {setCount > 0 && <span>{setCount} sets</span>}
-                      {dur && (
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3 w-3" />{dur}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Right */}
-                  <div className="flex shrink-0 items-center gap-1">
-                    {!isActive && !isAwaitingSync && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="opacity-0 group-hover:opacity-100 transition-opacity"
-                        style={{ color: "#83838C" }}
-                        disabled={deletingId === w.id}
-                        aria-label={t("workouts.deleteCompletedAria")}
-                        onClick={(e) => {
-                          e.preventDefault(); e.stopPropagation();
-                          void deleteCompletedWorkout(w.id);
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                    {!isAwaitingSync && (
-                      <ChevronRight
-                        className="h-4 w-4"
-                        style={{ color: "#83838C" }}
-                      />
-                    )}
-                  </div>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </div>
               );
             })}

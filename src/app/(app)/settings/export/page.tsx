@@ -23,10 +23,10 @@ export default function ExportSettingsPage() {
   return (
     <RequireAuth>
       <BackButton href="/settings" />
-      <div className="space-y-5">
+      <div className="max-w-2xl space-y-6">
         <div>
           <h1 className="page-title">{t("settings.exportTitle")}</h1>
-          <p className="mt-0.5 text-sm text-[var(--sys-label2)]">{t("settings.exportDesc")}</p>
+          <p className="mt-3 max-w-[52ch] text-ink2">{t("settings.exportDesc")}</p>
         </div>
         <div className="ios-group">
           <SettingsRow

@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, CalendarDays, HeartPulse } from "lucide-react";
+import { CalendarDays, HeartPulse } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { STEEL, splitTone, toneVars } from "@/lib/split-hue";
 import { SettingsRow } from "./settings-row";
 import { authenticatedFetch } from "@/lib/native/native-auth-token";
 import { syncTrainingCalendar } from "@/lib/native/calendar";
@@ -95,82 +98,90 @@ export function CalendarSettingsSection({ kind }: { kind: "training" | "cardio" 
   }
   const prefix = cardio ? "cardio" : "training";
   return (
-    <div className="space-y-5">
+    <div className="tone space-y-6" style={toneVars(cardio ? splitTone("cardio") : STEEL)}>
       <div className="ios-group">
-        <label className="ios-row" htmlFor={`${prefix}-enabled`}>
-          <span className="flex-1">
+        <div className="ios-row">
+          <span id={`${prefix}-enabled`} className="flex-1 text-[1.0625rem] font-semibold">
             {t(cardio ? "settings.cardioSyncToggle" : "settings.calendarSyncToggle")}
           </span>
-          <input
-            id={`${prefix}-enabled`}
-            type="checkbox"
-            checked={enabled}
-            onChange={(e) => setEnabled(e.target.checked)}
-            className="h-5 w-5 accent-primary"
+          <button
+            type="button"
+            role="switch"
+            aria-checked={enabled}
+            aria-labelledby={`${prefix}-enabled`}
+            data-on={enabled || undefined}
+            onClick={() => setEnabled(!enabled)}
+            className="switch"
           />
-        </label>
-        <div className="ios-row">
-          <span className="flex-1">{t("settings.trainingDaysLabel")}</span>
-          <div className="flex gap-1.5">
-            {weekdays.map((key, index) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => toggle(index)}
-                className={`h-8 w-8 rounded-full text-xs font-medium ${selected.includes(index) ? "bg-primary text-primary-foreground" : "bg-[var(--sys-fill)] text-[var(--sys-label2)]"}`}
-              >
-                {t(`settings.${key}`)}
-              </button>
-            ))}
-          </div>
         </div>
-        <label className="ios-row" htmlFor={`${prefix}-time`}>
-          <span className="flex-1">
+      </div>
+      <div role="group" aria-labelledby={`${prefix}-days`}>
+        <p id={`${prefix}-days`} className="mb-2.5 font-semibold">
+          {t("settings.trainingDaysLabel")}
+        </p>
+        <div className="day-toggles">
+          {weekdays.map((key, index) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={selected.includes(index)}
+              onClick={() => toggle(index)}
+            >
+              {t(`settings.${key}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="space-y-2.5" htmlFor={`${prefix}-time`}>
+          <span className="block font-semibold">
             {t(cardio ? "settings.cardioTime" : "settings.trainingTime")}
           </span>
-          <input
+          <Input
             id={`${prefix}-time`}
             type="time"
             value={hhmm(time)}
             onChange={(e) => setTime(e.target.value)}
-            className="h-11 -my-2.5 bg-transparent text-right text-[0.9375rem] text-[var(--sys-label2)] outline-none"
           />
         </label>
-        <label className="ios-row" htmlFor={`${prefix}-duration`}>
-          <span className="flex-1">
+        <label className="space-y-2.5" htmlFor={`${prefix}-duration`}>
+          <span className="block font-semibold">
             {t(cardio ? "settings.cardioDuration" : "settings.trainingDuration")}
           </span>
-          <input
-            id={`${prefix}-duration`}
-            type="number"
-            min={1}
-            max={1439}
-            value={duration}
-            onChange={(e) => setDuration(Number(e.target.value))}
-            className="h-11 -my-2.5 w-16 bg-transparent text-right text-[0.9375rem] text-[var(--sys-label2)] outline-none"
-          />
-          <span className="text-sm text-[var(--sys-label3)]">min</span>
-        </label>
-        {cardio && (
-          <label className="ios-row" htmlFor="cardio-label">
-            <span className="flex-1">{t("settings.cardioLabelLabel")}</span>
-            <span className="relative">
-              <select
-                id="cardio-label"
-                value={settings.cardioLabel}
-                onChange={(e) => setSettings({ ...settings, cardioLabel: e.target.value })}
-                className="appearance-none bg-transparent pr-5 text-right text-[0.9375rem] text-[var(--sys-label2)] outline-none"
-              >
-                {CARDIO_CALENDAR_LABELS.map((label) => (
-                  <option key={label || "default"} value={label}>
-                    {label || "Cardio"}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-0 top-1 h-3.5 w-3.5 text-[var(--sys-label3)]" />
+          <span className="relative block">
+            <Input
+              id={`${prefix}-duration`}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={1439}
+              value={duration}
+              onChange={(e) => setDuration(Number(e.target.value))}
+              className="no-spin pr-14"
+            />
+            <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-ink2">
+              min
             </span>
-          </label>
-        )}
+          </span>
+        </label>
+      </div>
+      {cardio && (
+        <label className="block space-y-2.5" htmlFor="cardio-label">
+          <span className="block font-semibold">{t("settings.cardioLabelLabel")}</span>
+          <NativeSelect
+            id="cardio-label"
+            value={settings.cardioLabel}
+            onChange={(e) => setSettings({ ...settings, cardioLabel: e.target.value })}
+          >
+            {CARDIO_CALENDAR_LABELS.map((label) => (
+              <option key={label || "default"} value={label}>
+                {label || "Cardio"}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+      )}
+      <div className="ios-group">
         <SettingsRow
           href={`/settings/calendar?kind=${kind}`}
           icon={cardio ? HeartPulse : CalendarDays}
