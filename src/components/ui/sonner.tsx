@@ -40,6 +40,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast: "cn-toast",
+          title: "!font-bold",
+          description: "!text-current opacity-80",
         },
       }}
       {...props}

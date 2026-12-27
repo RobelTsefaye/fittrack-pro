@@ -64,7 +64,7 @@ async function play(): Promise<void> {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  const sparkMat = new THREE.PointsMaterial({ color: hue, size: 0.09, transparent: true, opacity: 1 });
+  const sparkMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.07, transparent: true, opacity: 1 });
   const sparks = new THREE.Points(geo, sparkMat);
   scene.add(sparks);
 
@@ -78,7 +78,7 @@ async function play(): Promise<void> {
       if (t >= DURATION) return resolve();
       const grow = easeOutBack(Math.min(1, t / 0.55));
       pivot.scale.setScalar(Math.max(0.001, grow * size));
-      pivot.rotation.y = (1 - Math.pow(1 - Math.min(1, t / 2.2), 3)) * Math.PI * 5;
+      pivot.rotation.y = (1 - Math.pow(1 - Math.min(1, t / 2.2), 3)) * Math.PI * 4; // whole turns: it stops with the lettering in front
       pivot.rotation.x = Math.sin(t * 2) * 0.12;
       pivot.position.y = 0.4 + Math.sin(t * 2.4) * 0.08;
       const fade = t > 2.2 ? 1 - (t - 2.2) / (DURATION - 2.2) : 1;
