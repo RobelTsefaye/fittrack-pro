@@ -63,8 +63,6 @@ export async function startPlanSessionOffline(session: OfflinePlanSession): Prom
       exerciseId: pse.exerciseId,
       order,
       supersetGroup: null,
-      // Local only (the sync ops don't carry them): rest + progression
-      // still follow the plan while the offline workout is in progress.
       repMin: pse.repMin ?? null,
       repMax: pse.repMax ?? null,
       restSeconds: pse.restSeconds ?? null,
@@ -76,9 +74,21 @@ export async function startPlanSessionOffline(session: OfflinePlanSession): Prom
   };
 
   await saveWorkoutSnapshot(workoutId, data, true);
-  await enqueueWorkoutOp(workoutId, { t: "post_workout", name: session.name });
+  await enqueueWorkoutOp(workoutId, {
+    t: "post_workout",
+    name: session.name,
+    startedAt,
+    planSessionId: session.id,
+  });
   for (const { clientWeId, pse, sets } of workoutExercises) {
-    await enqueueWorkoutOp(workoutId, { t: "post_exercise", exerciseId: pse.exerciseId, clientWeId });
+    await enqueueWorkoutOp(workoutId, {
+      t: "post_exercise",
+      exerciseId: pse.exerciseId,
+      clientWeId,
+      repMin: pse.repMin,
+      repMax: pse.repMax,
+      restSeconds: pse.restSeconds,
+    });
     for (const set of sets) {
       await enqueueWorkoutOp(workoutId, { t: "post_set", clientWeId, clientSetId: set.id });
     }

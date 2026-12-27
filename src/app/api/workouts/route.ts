@@ -5,6 +5,8 @@ import {
   getCachedWorkoutsListPage,
   getWorkoutsListUncached,
 } from "@/features/workouts/workouts-list-data";
+import { closeForgottenWorkouts } from "@/features/workouts/housekeeping";
+import { trustedPast } from "@/features/workouts/workout-end";
 import { revalidateTag } from "next/cache";
 import { dashboardCacheTag, workoutsListCacheTag } from "@/lib/constants";
 import { readJsonBody, requireUserId, withApi } from "@/lib/api/route-handler";
@@ -60,6 +62,8 @@ export const POST = withApi(async function POST(req: NextRequest) {
     );
   }
 
+  if (parsed.data.resume) await closeForgottenWorkouts(userId);
+
   // Only link the workout to a plan session if it's actually the
   // requesting user's own — used by the offline plan-session-start queue
   // replay (flush-workout-queue.ts) to restore the link an online start
@@ -79,7 +83,7 @@ export const POST = withApi(async function POST(req: NextRequest) {
     data: {
       userId,
       name: parsed.data.name || null,
-      startedAt: new Date(),
+      startedAt: trustedPast(parsed.data.startedAt) ?? new Date(),
       planSessionId,
     },
     include: {
@@ -92,8 +96,8 @@ export const POST = withApi(async function POST(req: NextRequest) {
     },
   });
 
-  revalidateTag(dashboardCacheTag(userId), "max");
-  revalidateTag(workoutsListCacheTag(userId), "max");
+  revalidateTag(dashboardCacheTag(userId), { expire: 0 });
+  revalidateTag(workoutsListCacheTag(userId), { expire: 0 });
 
   return NextResponse.json({ data: workout }, { status: 201 });
 });

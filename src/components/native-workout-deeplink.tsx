@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { useRouter } from "next/navigation";
+import { workoutHref } from "@/lib/workout-href";
 
 export function NativeWorkoutDeepLink() {
   const router = useRouter();
@@ -19,11 +20,13 @@ export function NativeWorkoutDeepLink() {
 
       const res = await fetch(`/api/plan-sessions/${sessionId}/start`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resume: true }),
         credentials: "include",
       });
       if (!res.ok) return;
       const json = (await res.json()) as { data: { id: string } };
-      router.push(`/workouts/${json.data.id}`);
+      router.push(workoutHref(json.data.id));
     });
 
     return () => {

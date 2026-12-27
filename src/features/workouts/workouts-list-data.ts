@@ -22,6 +22,8 @@ export type WorkoutListItemDTO = {
   startedAt: string;
   completedAt: string | null;
   durationSeconds: number | null;
+  /** Optional: lists cached by older versions don't have it. */
+  planSessionId?: string | null;
   workoutExercises: {
     exercise: { id: string; name: string };
     sets: { id: string }[];
@@ -35,9 +37,14 @@ function serializeWorkout(row: WorkoutListRow): WorkoutListItemDTO {
     startedAt: row.startedAt.toISOString(),
     completedAt: row.completedAt?.toISOString() ?? null,
     durationSeconds: row.durationSeconds,
+    planSessionId: row.planSessionId,
     workoutExercises: row.workoutExercises.map((we) => ({
       exercise: { id: we.exercise.id, name: we.exercise.name },
-      sets: we.sets.map((s) => ({ id: s.id })),
+      // Counted in the list and the week: working sets, and only the ones that were
+      // really done once the workout is finished.
+      sets: we.sets
+        .filter((s) => !s.isWarmup && (row.completedAt == null || s.isCompleted || (s.reps ?? 0) > 0))
+        .map((s) => ({ id: s.id })),
     })),
   };
 }

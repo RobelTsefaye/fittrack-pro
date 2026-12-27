@@ -2,11 +2,12 @@
 
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { WorkoutData } from "@/features/workouts/workout-types";
-import { shouldRestAfterExercise } from "@/features/workouts/superset-utils";
+import { planFinished, shouldRestAfterExercise } from "@/features/workouts/superset-utils";
 import { sortSetsForDisplay } from "@/features/workouts/set-sort";
-import { suggestProgression, type RepRange } from "@/features/workouts/progression";
-import type { PreviousLogEntry } from "@/features/workouts/previous-logs-types";
-import { DEFAULT_REST_TIMER } from "@/lib/constants";
+import { coachExercise } from "@/features/workouts/coaching";
+import type { WeightUnit } from "@/features/workouts/progression";
+import type { ExerciseHistory } from "@/features/workouts/previous-logs-types";
+import { DEFAULT_REST_TIMER, WARMUP_REST_SECONDS } from "@/lib/constants";
 
 /** Also covers the cardio-remote-control methods (see cardio-connectivity.ts)
  *  — one native plugin, one `registerPlugin` call. Registering the same
@@ -73,19 +74,18 @@ export const WatchConnectivity = registerPlugin<WatchConnectivityPlugin>("WatchC
 
 /**
  * Epoch seconds the rest timer should end at — derived purely from data
- * already in `workout` (most recent set completion, or the workout's own
- * start if nothing's completed yet), never from client-tracked state.
+ * already in `workout` (the most recent set completion), never from
+ * client-tracked state. Null before the first set and after the last one.
  *
  * This used to be a ref the caller maintained locally and passed in, but
  * that meant two independent writers (this web app's own poll, and the
  * Watch's native no-phone-open path) could each push a stale cached value
  * and stomp on whichever one was actually more recent — on the Watch, the
  * rest timer would sometimes silently revert to an old countdown instead of
- * resetting on a fresh set. Deriving it from `completedAt`/`startedAt` — a
+ * resetting on a fresh set. Deriving it from `completedAt` — a
  * pure function of already-authoritative server data — is race-free by
  * construction: whoever completed the *actual* latest set gets the same
- * answer regardless of which device asks, and it's non-nil from the moment
- * the workout starts (a set doesn't have to be completed first).
+ * answer regardless of which device asks.
  */
 /**
  * The set that started the current rest: anchor time (latest completed set,
@@ -99,6 +99,7 @@ export function latestRestAnchor(workout: WorkoutData): {
 } {
   let anchorMs = new Date(workout.startedAt).getTime();
   let workoutExerciseId: string | null = null;
+  let warmup = false;
   for (const we of workout.workoutExercises) {
     for (const s of we.sets) {
       if (!s.completedAt) continue;
@@ -106,18 +107,19 @@ export function latestRestAnchor(workout: WorkoutData): {
       if (t > anchorMs) {
         anchorMs = t;
         workoutExerciseId = we.id;
+        warmup = s.isWarmup;
       }
     }
   }
   const exerciseRest = workoutExerciseId
     ? workout.workoutExercises.find((we) => we.id === workoutExerciseId)?.restSeconds
     : null;
+  const rest = exerciseRest ?? workout.restTimerDefaultSeconds ?? DEFAULT_REST_TIMER;
   return {
     anchorMs,
     workoutExerciseId,
     durationSeconds:
-      (exerciseRest ?? workout.restTimerDefaultSeconds ?? DEFAULT_REST_TIMER) +
-      (workout.restTimerAdjustSeconds ?? 0),
+      (warmup ? Math.min(rest, WARMUP_REST_SECONDS) : rest) + (workout.restTimerAdjustSeconds ?? 0),
   };
 }
 
@@ -126,6 +128,8 @@ export function computeRestTimerEndsAt(workout: WorkoutData): number | null {
   if (workoutExerciseId && !shouldRestAfterExercise(workout, workoutExerciseId)) {
     return null;
   }
+  // Nothing to rest from before the first set, nothing to rest for after the last one.
+  if (!workoutExerciseId || planFinished(workout)) return null;
   return anchorMs / 1000 + durationSeconds;
 }
 
@@ -136,14 +140,15 @@ export function computeRestTimerEndsAt(workout: WorkoutData): number | null {
  * the Watch-initiated one (watch-workout-sync.ts's `startSession` handler)
  * so both push the exact same shape.
  *
- * `previousLogs` (from `GET /api/workouts/:id/previous-logs`, keyed by
+ * `history` (from `GET /api/workouts/:id/previous-logs`, keyed by
  * exerciseId) is optional and, when given, attaches each not-yet-logged
  * set's last-session weight/reps so the Watch can default to that instead
  * of a hardcoded value — same "previous" data the phone shows as a hint.
  */
 export function toWatchWorkoutPayload(
   workout: WorkoutData,
-  previousLogs?: Record<string, PreviousLogEntry>
+  history?: ExerciseHistory,
+  weightUnit: WeightUnit = "KG"
 ) {
   return {
     id: workout.id,
@@ -165,13 +170,10 @@ export function toWatchWorkoutPayload(
     // explicitly "clear" it later — see computeRestTimerEndsAt above.
     restTimerEndsAt: computeRestTimerEndsAt(workout),
     workoutExercises: workout.workoutExercises.map((we) => {
-      const prevSets = previousLogs?.[we.exercise.id] ?? null;
-      const range: RepRange | null =
-        we.repMin != null && we.repMax != null ? { min: we.repMin, max: we.repMax } : null;
-      // Same recommendation the phone shows next to each set (double
-      // progression within the plan's rep range) — the Watch prefills it, so
-      // both devices suggest the same weight × reps.
-      const suggestions = prevSets ? suggestProgression([prevSets], "KG", range) : [];
+      const prevSets = history?.[we.exercise.id]?.[0]?.sets ?? null;
+      // Same recommendation the phone shows next to each set — the Watch
+      // prefills it, so both devices suggest the same weight × reps.
+      const { suggestions } = coachExercise(we, history?.[we.exercise.id], weightUnit, workout.startedAt);
       // Matched by position among working (non-warmup) sets, in display
       // order (warm-ups first), same as the phone's own hint
       // (workout-detail.tsx's getPreviousHintForSet) — not by raw
@@ -225,12 +227,13 @@ export function toWatchWorkoutPayload(
  */
 export async function syncActiveWorkoutToWatch(
   workout: WorkoutData,
-  previousLogs?: Record<string, PreviousLogEntry>
+  history?: ExerciseHistory,
+  weightUnit?: WeightUnit
 ): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   try {
     await WatchConnectivity.syncActiveWorkout({
-      workoutJSON: JSON.stringify(toWatchWorkoutPayload(workout, previousLogs)),
+      workoutJSON: JSON.stringify(toWatchWorkoutPayload(workout, history, weightUnit)),
     });
   } catch {
     // Non-fatal — Watch mirroring is a nice-to-have, never block the workout UI on it.

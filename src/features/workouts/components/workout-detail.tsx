@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "@/components/app-link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -41,13 +41,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ROUTES, exercisePath, DEFAULT_REST_TIMER } from "@/lib/constants";
+import { ROUTES, exercisePath, DEFAULT_REST_TIMER, WARMUP_REST_SECONDS } from "@/lib/constants";
 import { workoutHref } from "@/lib/workout-href";
-import type { PreviousLogEntry, PreviousSetEntry } from "@/features/workouts/previous-logs-types";
-import { suggestProgression, type RepRange, type ProgressionSuggestion } from "@/features/workouts/progression";
+import type { ExerciseHistory, PreviousLogEntry, PreviousSetEntry } from "@/features/workouts/previous-logs-types";
+import type { CoachReason, WeightUnit } from "@/features/workouts/progression";
 import {
-  loadPreviousLogsCache,
-  savePreviousLogsCache,
+  coachExercise,
+  nextTimeIncreases,
+  workoutAsHistory,
+  type ExerciseCoaching,
+  type NextTimeItem,
+} from "@/features/workouts/coaching";
+import {
+  addToExerciseHistoryCache,
+  loadExerciseHistoryCache,
+  saveExerciseHistoryCache,
 } from "@/lib/offline/screen-caches";
 import { ExercisePickerDialog, type ExercisePickerExercise } from "./exercise-picker-dialog";
 import { SetRow } from "./set-row";
@@ -55,11 +63,10 @@ import { useRestTimerActions } from "../rest-timer-context";
 import { useWorkoutTimer } from "../hooks/use-workout-timer";
 import { sortSetsForDisplay } from "../set-sort";
 import { buildWarmupRamp } from "../warmup";
-import { nextWorkingSet } from "../progression";
 import { CardioAfterPicker } from "@/features/cardio/cardio-after-picker";
 import { useI18n } from "@/lib/i18n-provider";
 import type { WorkoutData, WorkoutExerciseData, WorkoutSetData } from "@/features/workouts/workout-types";
-import { shouldRestAfterExercise } from "@/features/workouts/superset-utils";
+import { planFinished, shouldRestAfterExercise } from "@/features/workouts/superset-utils";
 import { summarizeWorkout } from "@/features/workouts/workout-progress";
 import { useScreenWakeLock } from "@/lib/use-screen-wake-lock";
 import { muscleGroupLabel } from "@/lib/muscle-group-label";
@@ -194,45 +201,19 @@ function formatSetHint(
   return t("workouts.previousTrainingHint", { values });
 }
 
-function deriveProgressions(
-  logs: Record<string, PreviousLogEntry>,
-  weightUnit: "KG" | "LB",
-  workout?: WorkoutData | null
-): Record<string, ProgressionSuggestion[]> {
-  const ranges = repRangesByExercise(workout);
-  return Object.fromEntries(
-    Object.entries(logs).map(([exerciseId, sets]) => [
-      exerciseId,
-      sets ? suggestProgression([sets], weightUnit, ranges[exerciseId]) : [],
-    ])
-  );
-}
-
-/** Plan rep range per exercise id (from the workout's exercises). */
-function repRangesByExercise(workout?: WorkoutData | null): Record<string, RepRange | null> {
-  const out: Record<string, RepRange | null> = {};
-  for (const we of workout?.workoutExercises ?? []) {
-    out[we.exerciseId] =
-      we.repMin != null && we.repMax != null ? { min: we.repMin, max: we.repMax } : null;
-  }
-  return out;
-}
-
-function workoutAsPreviousLogs(workout: WorkoutData): Record<string, PreviousLogEntry> {
-  return Object.fromEntries(
-    workout.workoutExercises.map((exercise) => [
-      exercise.exerciseId,
-      exercise.sets
-        .filter((set) => !set.isWarmup && set.weight != null && (set.reps ?? 0) > 0)
-        .sort((a, b) => a.setNumber - b.setNumber)
-        .map((set) => ({
-          setNumber: set.setNumber,
-          weight: set.weight,
-          reps: set.reps,
-          rpe: set.rpe,
-        })),
-    ])
-  );
+/** One short sentence: why the trainer suggests this today. */
+function coachReasonText(
+  reason: CoachReason,
+  weightUnit: WeightUnit,
+  t: (key: string, params?: Record<string, string | number | undefined>) => string
+): string {
+  const { key, ...params } = reason;
+  return t(`workouts.coach.${key}`, {
+    ...params,
+    ...("weight" in reason
+      ? { weight: `${formatWeightForHint(reason.weight)} ${weightUnit === "LB" ? "lb" : "kg"}` }
+      : {}),
+  });
 }
 
 /** Find the matching previous set for a given working-set index (0-based among non-warmups). */
@@ -265,7 +246,8 @@ function patchSetInWorkout(
           // (watch-connectivity.ts) has no fresh anchor for this completion
           // until the offline queue syncs and a real completedAt comes back
           // from the server, so the Watch's rest timer wouldn't reset yet.
-          next.completedAt = new Date().toISOString();
+          next.completedAt =
+            typeof body.completedAt === "string" ? body.completedAt : new Date().toISOString();
         }
         return next;
       }),
@@ -281,17 +263,17 @@ interface SortableExerciseCardProps {
   weightUnit: "KG" | "LB";
   useLocalWrites: boolean;
   previousSets?: PreviousLogEntry;
-  progressionSuggestions?: ProgressionSuggestion[];
+  coaching?: ExerciseCoaching;
   onRemove: (weId: string) => void;
   onGroupWithNext: (weId: string) => void;
   onUngroup: (weId: string) => void;
   canGroupWithNext: boolean;
   onAddSet: (weId: string, isWarmup?: boolean) => void;
-  onGenerateWarmups: (weId: string, previousSets?: PreviousLogEntry) => void;
+  onGenerateWarmups: (weId: string) => void;
   generatingWarmups: boolean;
   onMergeSet: (weId: string, data: WorkoutSetData) => void;
   onRemoveSet: (weId: string, setId: string) => void;
-  onSetCompleted: (weId: string) => void;
+  onSetCompleted: (weId: string, setId: string) => void;
   patchSetOffline: (setId: string, body: Record<string, unknown>, complete: boolean) => Promise<void>;
   deleteSetOffline: (setId: string) => Promise<void>;
   t: (key: string, params?: Record<string, string | number | undefined>) => string;
@@ -304,9 +286,10 @@ const SortableExerciseCard = memo(function SortableExerciseCard({
   isActive,
   workoutId,
   weightLabel,
+  weightUnit,
   useLocalWrites,
   previousSets,
-  progressionSuggestions,
+  coaching,
   onRemove,
   onGroupWithNext,
   onUngroup,
@@ -372,7 +355,15 @@ const SortableExerciseCard = memo(function SortableExerciseCard({
             <p className="mt-1 text-sm text-ink2">
               {muscleGroupLabel(t, we.exercise.muscleGroup)}
               {we.supersetGroup != null ? `, ${t("workouts.supersetLabel")}` : ""}
+              {we.repMin != null && we.repMax != null
+                ? `, ${we.repMin === we.repMax ? we.repMin : `${we.repMin}–${we.repMax}`} ${t("workouts.reps")}`
+                : ""}
             </p>
+            {isActive && coaching?.reason ? (
+              <p className="mt-1.5 text-[0.9375rem] leading-snug font-medium text-pretty" aria-live="polite">
+                {coachReasonText(coaching.reason, weightUnit, t)}
+              </p>
+            ) : null}
           </div>
           {isActive && <DropdownMenu><DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon" className="-mr-1 shrink-0" aria-label={t("workouts.moreActions")} />}><MoreHorizontal /></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-64">
             {canGroupWithNext && <DropdownMenuItem onClick={() => onGroupWithNext(we.id)}>{t("workouts.supersetGroupWithNext")}</DropdownMenuItem>}
@@ -393,7 +384,7 @@ const SortableExerciseCard = memo(function SortableExerciseCard({
               ? getPreviousHintForSet(previousSets, workingIdx)
               : undefined;
             const progressionSuggestion = !set.isWarmup
-              ? progressionSuggestions?.find((suggestion) => suggestion.setIndex === workingIdx)
+              ? coaching?.suggestions.find((suggestion) => suggestion.setIndex === workingIdx)
               : undefined;
             const nextOpenId = sorted.find((s) => !s.isCompleted)?.id;
             const above = idx > 0 ? sorted[idx - 1] : undefined;
@@ -408,6 +399,7 @@ const SortableExerciseCard = memo(function SortableExerciseCard({
                   ? { setNumber: above.setNumber, weight: above.weight, reps: above.reps }
                   : null
               }
+              weightStep={coaching?.step}
               isBarbell={we.exercise.equipment === "BARBELL"}
               weightUnitLabel={weightLabel}
               unlockCompleted={reviseCompletedSets}
@@ -417,7 +409,7 @@ const SortableExerciseCard = memo(function SortableExerciseCard({
                   : null
               }
               progressionSuggestion={
-                progressionSuggestion && set.weight == null && set.reps == null && !set.isCompleted
+                progressionSuggestion && (set.weight == null || set.reps == null) && !set.isCompleted
                   ? progressionSuggestion
                   : null
               }
@@ -431,7 +423,7 @@ const SortableExerciseCard = memo(function SortableExerciseCard({
                   ? undefined
                   : () => onRemoveSet(we.id, set.id)
               }
-              onComplete={() => onSetCompleted(we.id)}
+              onComplete={() => onSetCompleted(we.id, set.id)}
               disabled={rowDisabled}
               offlineHandlers={
                 useLocalWrites && isActive
@@ -454,7 +446,7 @@ const SortableExerciseCard = memo(function SortableExerciseCard({
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={() => onGenerateWarmups(we.id, previousSets)}
+                  onClick={() => onGenerateWarmups(we.id)}
                   disabled={generatingWarmups}
                   aria-label={t("workouts.generateWarmupsAria")}
                 >
@@ -475,7 +467,7 @@ const SortableExerciseCard = memo(function SortableExerciseCard({
   prev.weightUnit === next.weightUnit &&
   prev.useLocalWrites === next.useLocalWrites &&
   prev.previousSets === next.previousSets &&
-  prev.progressionSuggestions === next.progressionSuggestions &&
+  prev.coaching === next.coaching &&
   prev.generatingWarmups === next.generatingWarmups &&
   prev.canGroupWithNext === next.canGroupWithNext &&
   prev.reviseCompletedSets === next.reviseCompletedSets
@@ -539,10 +531,20 @@ export function WorkoutDetail({
       setConfirmState({ message, resolve });
     });
   }, []);
-  const [previousLogs, setPreviousLogs] = useState<Record<string, PreviousLogEntry>>({});
-  const [progressionSuggestions, setProgressionSuggestions] = useState<
-    Record<string, ProgressionSuggestion[]>
-  >({});
+  /** The last sessions of today's exercises; the trainer works on these. */
+  const [history, setHistory] = useState<ExerciseHistory>({});
+  const coaching = useMemo<Record<string, ExerciseCoaching>>(
+    () =>
+      workout && !workout.completedAt
+        ? Object.fromEntries(
+            workout.workoutExercises.map((we) => [
+              we.id,
+              coachExercise(we, history[we.exerciseId], weightUnit, workout.startedAt),
+            ])
+          )
+        : {},
+    [workout, history, weightUnit]
+  );
   const [generatingWarmups, setGeneratingWarmups] = useState(false);
   const generatingWarmupsRef = useRef(false);
   const [reviseCompletedSets, setReviseCompletedSets] = useState(false);
@@ -553,6 +555,7 @@ export function WorkoutDetail({
     /** From the /complete response — `workout` only catches up after a reload. */
     durationSeconds?: number | null;
     records?: { exerciseName: string; weight: number; reps: number }[];
+    nextTime: NextTimeItem[];
     hasPrevious: boolean;
     previousVolume: number;
     currentVolume: number;
@@ -673,12 +676,8 @@ export function WorkoutDetail({
     const restEndsAt = computeRestTimerEndsAt(workout);
     if (!restEndsAt || restEndsAt * 1000 <= Date.now()) return;
     autoStartedRef.current = workout.id;
-    // Anchor-derived, not startRestTimer()'s "fresh from now" — a workout
-    // started on the Watch begins its rest countdown immediately from
-    // workout.startedAt (see computeRestTimerEndsAt), so opening the phone
-    // any time after that used to restart a full-length timer from the
-    // moment the phone happened to open instead of continuing the one
-    // already running.
+    // Anchor-derived, not startRestTimer()'s "fresh from now": opening the phone
+    // mid-rest continues the countdown the Watch already shows.
     startRestTimerFromServerAnchor(workout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isActive, workout, defaultRestSeconds]);
@@ -992,7 +991,7 @@ export function WorkoutDetail({
   // entirely whenever writes were local-only (offline, or an unsynced
   // offline-started workout) — the confirm-and-log flow then showed no
   // weight/reps hint at all. Reads whatever's cached per exercise (see
-  // previousLogsCache in screen-caches.ts) immediately, then refreshes from
+  // saveExerciseHistoryCache in screen-caches.ts) immediately, then refreshes from
   // the network when actually online, regardless of `useLocalWrites` — that
   // flag is about how the CURRENT workout's own writes are routed, not
   // whether fetching read-only history about OTHER, already-completed
@@ -1003,22 +1002,17 @@ export function WorkoutDetail({
     if (exerciseIds.length === 0) return;
     let cancelled = false;
     (async () => {
-      const cached = await loadPreviousLogsCache<PreviousLogEntry>(exerciseIds);
+      const cached = await loadExerciseHistoryCache(exerciseIds);
       if (!cancelled && Object.keys(cached).length > 0) {
-        setPreviousLogs((prev) => ({ ...cached, ...prev }));
-        setProgressionSuggestions((prev) => ({
-          ...deriveProgressions(cached, weightUnit, workout),
-          ...prev,
-        }));
+        setHistory((prev) => ({ ...cached, ...prev }));
       }
       if (typeof navigator !== "undefined" && !navigator.onLine) return;
       try {
         const res = await fetch(`/api/workouts/${workoutId}/previous-logs`, { credentials: "include" });
-        const json = (await res.json()) as { data?: Record<string, PreviousLogEntry> };
-        if (!cancelled && json.data) {
-          setPreviousLogs(json.data);
-          setProgressionSuggestions(deriveProgressions(json.data, weightUnit, workout));
-          void savePreviousLogsCache(json.data);
+        const json = (await res.json()) as { history?: ExerciseHistory };
+        if (!cancelled && json.history) {
+          setHistory(json.history);
+          void saveExerciseHistoryCache(json.history);
         }
       } catch {
         // already showing cache (if any) — nothing more to do
@@ -1030,7 +1024,7 @@ export function WorkoutDetail({
     // Deliberately keyed on identity/shape, not the whole `workout` object —
     // every set edit replaces `workout` and must not refetch previous logs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workoutId, workout?.id, workout?.completedAt, workout?.workoutExercises?.length, weightUnit]);
+  }, [workoutId, workout?.id, workout?.completedAt, workout?.workoutExercises?.length]);
 
   useEffect(() => {
     if (workout?.name != null) setNameDraft(workout.name);
@@ -1056,7 +1050,11 @@ export function WorkoutDetail({
   async function patchSetOffline(setId: string, body: Record<string, unknown>, complete: boolean) {
     if (!workout) return;
     const merged: Record<string, unknown> = { ...body };
-    if (complete) merged.isCompleted = true;
+    if (complete) {
+      merged.isCompleted = true;
+      // Replayed later: the set was done now, not when the network came back.
+      merged.completedAt = new Date().toISOString();
+    }
     let next: WorkoutData | null = null;
     setWorkout((prev) => {
       if (!prev) return prev;
@@ -1312,23 +1310,22 @@ export function WorkoutDetail({
     }
   }
 
-  async function generateWarmups(weId: string, previousSets?: PreviousLogEntry) {
+  async function generateWarmups(weId: string) {
     if (!workout || workout.completedAt || generatingWarmupsRef.current) return;
     const exercise = workout.workoutExercises.find((we) => we.id === weId);
     const firstWorkingSet = exercise?.sets.find((set) => !set.isWarmup);
     if (!exercise || !firstWorkingSet) return;
 
     const manuallyEnteredTarget = (firstWorkingSet.weight ?? 0) > 0;
-    const automaticTarget = !manuallyEnteredTarget && previousSets?.[0]
-      ? nextWorkingSet(previousSets[0], weightUnit)
-      : null;
+    const suggested = coaching[weId]?.suggestions[0];
+    const automaticTarget = !manuallyEnteredTarget && suggested && suggested.weight > 0 ? suggested : null;
     const targetWeight = manuallyEnteredTarget ? firstWorkingSet.weight : automaticTarget?.weight;
     if (targetWeight == null) {
       toast.message(t("workouts.warmupTargetRequired"));
       return;
     }
 
-    const ramp = buildWarmupRamp(targetWeight, weightUnit);
+    const ramp = buildWarmupRamp(targetWeight, weightUnit, exercise.exercise.equipment);
     if (ramp.length === 0) return;
     generatingWarmupsRef.current = true;
     setGeneratingWarmups(true);
@@ -1441,7 +1438,15 @@ export function WorkoutDetail({
   }
 
   async function completeWorkout() {
-    if (!(await askConfirm(t("workouts.finishConfirm")))) return;
+    const { totalSets, completedSets } = workout ? summarizeWorkout(workout) : { totalSets: 0, completedSets: 0 };
+    const open = totalSets - completedSets;
+    const question =
+      open === 0
+        ? t("workouts.finishConfirm")
+        : open === 1
+          ? t("workouts.finishConfirmOpenOne")
+          : t("workouts.finishConfirmOpenMany", { count: open });
+    if (!(await askConfirm(question))) return;
     if (nativeWatchOffline && workout) {
       setCompleting(true);
       restTimer.stop();
@@ -1482,8 +1487,8 @@ export function WorkoutDetail({
         // last returned, which predates this offline completion entirely.
         await patchWorkoutListCacheEntry(workoutId, { completedAt, durationSeconds });
         await saveWorkoutSnapshot(workoutId, next, offlineOriginSession);
-        await enqueueWorkoutOp(workoutId, { t: "complete_workout" });
-        await savePreviousLogsCache(workoutAsPreviousLogs(next));
+        await enqueueWorkoutOp(workoutId, { t: "complete_workout", completedAt });
+        await addToExerciseHistoryCache(workoutAsHistory(next));
         setPendingQueue(true);
       } catch (err) {
         console.error("Failed to queue offline workout completion", err);
@@ -1491,7 +1496,8 @@ export function WorkoutDetail({
         notifyActiveWorkoutChanged();
         setCompleting(false);
       }
-      router.refresh();
+      // Without a connection a refresh would replace the finished workout with an error page.
+      if (navigator.onLine) router.refresh();
       return;
     }
     setCompleting(true);
@@ -1521,12 +1527,13 @@ export function WorkoutDetail({
         setCompletionSummary({
           ...json.comparison,
           records: json.records ?? [],
+          nextTime: nextTimeIncreases(workout, history, weightUnit),
           durationSeconds: json.data?.durationSeconds ?? null,
         });
       }
       restTimer.stop();
       void syncTrainingCalendar();
-      await savePreviousLogsCache(workoutAsPreviousLogs(workout));
+      await addToExerciseHistoryCache(workoutAsHistory(workout));
       if (json.data) {
         // Same reasoning as the offline branch above — patch the Workouts
         // list's cache, and only THEN notify, so a listener that reacts to
@@ -1598,11 +1605,18 @@ export function WorkoutDetail({
     });
   }
 
-  function onSetCompleted(weId: string) {
-    if (isActive && workout && shouldRestAfterExercise(workout, weId)) {
+  function onSetCompleted(weId: string, setId: string) {
+    if (!workout) return;
+    // This render may not know yet that the set is ticked.
+    const after = patchSetInWorkout(workout, setId, {}, true);
+    if (isActive && planFinished(after)) {
+      restTimer.stop();
+    } else if (isActive && shouldRestAfterExercise(workout, weId)) {
       // Per-exercise rest from the plan (e.g. 4 min squats, 90 s raises).
-      const rest = workout.workoutExercises.find((we) => we.id === weId)?.restSeconds;
-      startRestTimer(rest ?? defaultRestSeconds);
+      const we = workout.workoutExercises.find((item) => item.id === weId);
+      const rest = we?.restSeconds ?? defaultRestSeconds;
+      const isWarmup = we?.sets.find((s) => s.id === setId)?.isWarmup;
+      startRestTimer(isWarmup ? Math.min(rest, WARMUP_REST_SECONDS) : rest);
     }
     void pushWatchWorkoutState();
   }
@@ -1617,7 +1631,7 @@ export function WorkoutDetail({
    */
   async function pushWatchWorkoutState() {
     if (!workout) return;
-    await syncActiveWorkoutToWatch(workout, previousLogs);
+    await syncActiveWorkoutToWatch(workout, history, weightUnit);
   }
 
   useEffect(() => {
@@ -1629,11 +1643,11 @@ export function WorkoutDetail({
     // including a set logged *on* the Watch (which lands via REST, gets
     // picked up by the next poll, and is pushed straight back — the Watch's
     // own optimistic update just gets confirmed with the same values).
-    // `previousLogs` is also a dep so the Watch gets last-session hints as
+    // `history` is also a dep so the Watch gets last-session hints as
     // soon as that separate fetch resolves, instead of waiting for the next
     // poll tick to happen to re-push.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workout, isActive, previousLogs]);
+  }, [workout, isActive, history]);
 
   /**
    * Detects a set completed by something other than this component's own
@@ -2001,8 +2015,8 @@ export function WorkoutDetail({
                     weightLabel={weightLabel}
                     weightUnit={weightUnit}
                     useLocalWrites={useLocalWrites}
-                    previousSets={previousLogs[we.exercise.id]}
-                    progressionSuggestions={progressionSuggestions[we.exercise.id]}
+                    previousSets={history[we.exercise.id]?.[0]?.sets}
+                    coaching={coaching[we.id]}
                     onRemove={removeExercise}
                     onGroupWithNext={groupWithNext}
                     onUngroup={ungroupExercise}
@@ -2016,7 +2030,7 @@ export function WorkoutDetail({
                     generatingWarmups={generatingWarmups}
                     onMergeSet={mergeSet}
                     onRemoveSet={removeSetFromWe}
-                    onSetCompleted={(id) => onSetCompleted(id)}
+                    onSetCompleted={onSetCompleted}
                     patchSetOffline={patchSetOffline}
                     deleteSetOffline={deleteSetOffline}
                     t={t}
@@ -2142,6 +2156,21 @@ export function WorkoutDetail({
                         <span className="min-w-0 flex-1 truncate font-semibold">{r.exerciseName}</span>
                         <span className="shrink-0 font-bold tabular-nums">
                           {r.weight.toLocaleString()} {weightLabel} × {r.reps}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {completionSummary.nextTime.length > 0 ? (
+                <div>
+                  <h3 className="section-title">{t("workouts.summaryNextTime")}</h3>
+                  <ul className="mt-2">
+                    {completionSummary.nextTime.map((item) => (
+                      <li key={item.exerciseId} className="flex min-h-10 items-center gap-3">
+                        <span className="min-w-0 flex-1 truncate font-semibold">{item.name}</span>
+                        <span className="shrink-0 font-bold tabular-nums">
+                          {item.weight.toLocaleString(locale)} {weightLabel} × {item.reps}
                         </span>
                       </li>
                     ))}

@@ -331,7 +331,7 @@
     "sessionSummaryTitle": "Workout gespeichert",
     "sessionSummaryVolume": "Trainingsvolumen (Gewicht × Wdh.): {current}",
     "sessionSummaryDelta": "Zum letzten abgeschlossenen Training: {delta} ({pct} %).",
-    "sessionSummaryNoPrevious": "Kein vorheriges abgeschlossenes Training zum Vergleich.",
+    "sessionSummaryNoPrevious": "Dieses Training war das erste seiner Art. Ab dem nächsten Mal siehst du hier den Vergleich.",
     "activeSessionBanner": "Training läuft",
     "activeSessionBannerAria": "Zum laufenden Training wechseln: {name}",
     "fromPlanBadge": "Aus Plan",
@@ -364,7 +364,7 @@
     "summaryDuration": "Dauer",
     "summarySets": "Sätze",
     "summaryVolume": "Volumen",
-    "summaryVsLast": "vs. letztes Training",
+    "summaryVsLast": "gegenüber dem letzten Mal",
     "summaryDone": "Fertig",
     "cancellingWorkout": "Wird abgebrochen…",
     "cancelWorkoutConfirm": "Workout abbrechen und verwerfen? Alle eingetragenen Sätze gehen verloren.",
@@ -408,7 +408,9 @@
       "running": "Läuft gerade",
       "doneShort": "Heute erledigt",
       "free": "Freies Workout",
-      "scene": "Langhantel mit {count} Scheiben, eine pro Training diese Woche"
+      "scene": "Langhantel mit {count} Scheiben, eine pro Training diese Woche",
+      "missed": "Nachholen von {day}",
+      "next": "Als Nächstes dran"
     },
     "period": {
       "today": "Heute",
@@ -427,7 +429,22 @@
     "offlineStart": "Offline starten",
     "openSet": "offen",
     "finishShort": "Beenden",
-    "nameShort": "Name"
+    "nameShort": "Name",
+    "finishConfirmOpenOne": "Noch 1 Satz offen. Workout trotzdem beenden?",
+    "finishConfirmOpenMany": "Noch {count} Sätze offen. Workout trotzdem beenden?",
+    "completeSetShort": "abhaken",
+    "summaryNextTime": "Nächstes Mal schwerer",
+    "coach": {
+      "increase": "Letztes Mal alles geschafft. Heute {weight}.",
+      "increaseFast": "Da geht mehr. Heute gleich {weight}.",
+      "oneMoreRep": "Gleiches Gewicht, eine Wiederholung mehr.",
+      "bigStep": "{weight} ist ein großer Sprung. Schaff vorher {reps} Wiederholungen in jedem Satz.",
+      "repeat": "{days} Tage Pause. Steig mit den letzten Werten wieder ein.",
+      "comeback": "{days} Tage Pause. Heute leichter, dann geht es zügig zurück.",
+      "reset": "{count} Mal in Folge kein Fortschritt. Heute leichter, dann neu steigern.",
+      "todayLighter": "Das war zu schwer. Der nächste Satz ist leichter.",
+      "todayHeavier": "Das war leicht. Der nächste Satz ist schwerer."
+    }
   },
   "cardio": {
     "pickTitle": "Cardio starten",

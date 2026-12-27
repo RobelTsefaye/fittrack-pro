@@ -14,7 +14,7 @@
 
 Logging (`KraftLoggingView`): time + sets done, rest countdown (±15 s, synced with phone bar and Live Activity), **"Jetzt" card** with the next set (supersets alternate A1, B1, A2 …) — one tap logs the proposal, "Anpassen" opens the Crown entry (`SetEntryView`) — then every exercise with its sets and **"+ Satz"**.
 
-Proposal for a set (same order as the phone): logged value → the phone's progression suggestion (`suggestProgression`, double progression within the plan's rep range) → last time → the set above → 20 kg × 10.
+Proposal for a set (same order as the phone): logged value → the trainer's suggestion (`suggestions` in `GET /api/workouts/:id/previous-logs`, see [training-logic.md](training-logic.md)) → last time → the set above → 20 kg × 10.
 
 Design: the dark "Volt" palette (the phone's look before the redesign in `design.md`) (`WatchTheme.swift`): volt `#D4FF3A` for the main action, `#121214` / `#26262B` surfaces, day colours from `split-hue.ts`, zone colours from the phone's cardio page.
 

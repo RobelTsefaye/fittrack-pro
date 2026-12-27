@@ -9,7 +9,7 @@ import {
   toWatchWorkoutPayload,
 } from "@/lib/native/watch-connectivity";
 import type { WorkoutData } from "@/features/workouts/workout-types";
-import type { PreviousLogEntry } from "@/features/workouts/previous-logs-types";
+import type { ExerciseHistory, PreviousLogEntry } from "@/features/workouts/previous-logs-types";
 import { syncHealthKitData } from "@/lib/native/healthkit";
 import { Capacitor } from "@capacitor/core";
 import type { RecoveryBreakdown } from "@/features/health/recovery";
@@ -73,17 +73,17 @@ export function registerWatchWorkoutRequestHandler(): void {
  * remaining sets the moment the first one is logged (the native proxy
  * re-fetches them each time; this JS path used to drop them).
  */
-const previousLogsByWorkout = new Map<string, Record<string, PreviousLogEntry>>();
+const historyByWorkout = new Map<string, ExerciseHistory>();
 
-async function previousLogsFor(workoutId: string): Promise<Record<string, PreviousLogEntry> | undefined> {
-  const cached = previousLogsByWorkout.get(workoutId);
+async function historyFor(workoutId: string): Promise<ExerciseHistory | undefined> {
+  const cached = historyByWorkout.get(workoutId);
   if (cached) return cached;
   try {
     const res = await fetch(`/api/workouts/${workoutId}/previous-logs`);
     if (!res.ok) return undefined;
-    const json = (await res.json()) as { data: Record<string, PreviousLogEntry> };
-    previousLogsByWorkout.set(workoutId, json.data);
-    return json.data;
+    const json = (await res.json()) as { history: ExerciseHistory };
+    historyByWorkout.set(workoutId, json.history);
+    return json.history;
   } catch {
     // Non-fatal: the Watch falls back to its own defaults.
     return undefined;
@@ -95,9 +95,9 @@ async function pushWorkoutToWatch(workoutId: string): Promise<string | undefined
   const detailRes = await fetch(`/api/workouts/${workoutId}`);
   if (!detailRes.ok) return undefined;
   const { data: workout } = (await detailRes.json()) as { data: WorkoutData };
-  const previousLogs = await previousLogsFor(workoutId);
-  await syncActiveWorkoutToWatch(workout, previousLogs);
-  return JSON.stringify(toWatchWorkoutPayload(workout, previousLogs));
+  const history = await historyFor(workoutId);
+  await syncActiveWorkoutToWatch(workout, history);
+  return JSON.stringify(toWatchWorkoutPayload(workout, history));
 }
 
 async function handleWatchRequest(message: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -172,7 +172,7 @@ async function handleWatchRequest(message: Record<string, unknown>): Promise<Rec
 
     case "finishWorkout": {
       const workoutId = message.workoutId as string;
-      previousLogsByWorkout.delete(workoutId);
+      historyByWorkout.delete(workoutId);
       // Ack immediately instead of waiting for the complete-request +
       // context-clear round trip to finish: the same request/reply timing
       // issue that made startSession unreliable (see above) applies here
@@ -194,7 +194,7 @@ async function handleWatchRequest(message: Record<string, unknown>): Promise<Rec
 
     case "cancelWorkout": {
       const workoutId = message.workoutId as string;
-      previousLogsByWorkout.delete(workoutId);
+      historyByWorkout.delete(workoutId);
       void (async () => {
         try {
           const res = await fetch(`/api/workouts/${workoutId}`, { method: "DELETE" });

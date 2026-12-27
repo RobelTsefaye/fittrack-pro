@@ -40,6 +40,8 @@ export const EQUIPMENT_TYPES = [
 ] as const;
 
 export const DEFAULT_REST_TIMER = 180;
+/** Between warm-up sets nobody needs the full rest. */
+export const WARMUP_REST_SECONDS = 60;
 
 export const ROUTES = {
   home: "/",

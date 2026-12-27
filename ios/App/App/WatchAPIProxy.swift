@@ -42,6 +42,8 @@ enum WatchAPIProxy {
     /// app's own settings, never synced to the Watch), so this is a
     /// reasonable fixed fallback for the no-phone-open path specifically.
     private static let defaultRestSeconds: Double = 180
+    /// Matches WARMUP_REST_SECONDS in src/lib/constants.ts.
+    private static let warmupRestSeconds: Double = 60
     /// Installed by WatchConnectivityPlugin so a successful replay can replace
     /// the Watch's local UUID with the server workout payload.
     static var replayContextHandler: ((ContextUpdate) -> Void)?
@@ -430,7 +432,7 @@ enum WatchAPIProxy {
         let previousLogs: ApiPreviousLogsResponse? = try? await request(
             "/api/workouts/\(workoutId)/previous-logs", method: "GET", token: token
         )
-        let payload = buildWatchWorkoutPayload(workout: workoutRes.data, previousLogs: previousLogs?.data)
+        let payload = buildWatchWorkoutPayload(workout: workoutRes.data, previousLogs: previousLogs?.data, coached: previousLogs?.suggestions)
         guard let json = jsonString(payload) else { return nil }
         return (json, workoutRes.data)
     }
@@ -634,7 +636,10 @@ enum WatchAPIProxy {
             switch op.kind {
             case .postWorkout:
                 if pending.serverWorkoutId == nil {
-                    let started: ApiIdResponse = try await request("/api/plan-sessions/\(pending.planSessionId)/start", method: "POST", token: token)
+                    let started: ApiIdResponse = try await request("/api/plan-sessions/\(pending.planSessionId)/start", method: "POST", token: token,
+                        // When it was really started, not when the network came back. Never
+                        // sends `resume`: a replay must not merge into another open workout.
+                        body: ["startedAt": pending.startedAt])
                     pending.serverWorkoutId = started.data.id
                     guard let fetched = try await fetchWorkoutPayload(workoutId: started.data.id, token: token) else { throw RequestError.decode }
                     var unmatchedServerExercises = fetched.workout.workoutExercises
@@ -655,7 +660,10 @@ enum WatchAPIProxy {
                 guard let workoutId = pending.serverWorkoutId else { throw RequestError.decode }
                 try await reconcilePendingWorkout(&pending, token: token)
                 do {
-                    try await requestNoContent("/api/workouts/\(workoutId)/complete", method: "POST", token: token)
+                    try await requestNoContent(
+                        "/api/workouts/\(workoutId)/complete", method: "POST", token: token,
+                        body: pending.endedAt.map { ["completedAt": $0] } ?? [:]
+                    )
                 } catch RequestError.http(404) {
                     // The workout was deleted server-side before this completion
                     // replayed (e.g. cleaned up during testing). Nothing left to
@@ -767,6 +775,7 @@ enum WatchAPIProxy {
                 var body: [String: Any] = ["isCompleted": localSet.isCompleted]
                 if let weight = localSet.weight { body["weight"] = weight }
                 if let reps = localSet.reps { body["reps"] = reps }
+                if localSet.isCompleted, let completedAt = localSet.completedAt { body["completedAt"] = completedAt }
                 patchJobs.append((serverSetId, body))
             }
         }
@@ -830,17 +839,18 @@ enum WatchAPIProxy {
     private static func offlineRestTimerEndsAt(_ pending: PendingOfflineWorkout) -> Double? {
         let completions = pending.workoutExercises.enumerated().flatMap { exerciseIndex, exercise in
             exercise.sets.compactMap { set in
-                set.completedAt.flatMap(parseDate).map { (exerciseIndex, $0.timeIntervalSince1970) }
+                set.completedAt.flatMap(parseDate).map { (exerciseIndex, $0.timeIntervalSince1970, set.isWarmup) }
             }
         }
         let latest = completions.max { $0.1 < $1.1 }
-        if let (exerciseIndex, _) = latest,
-           let group = pending.workoutExercises[exerciseIndex].supersetGroup,
-           pending.workoutExercises.lastIndex(where: { $0.supersetGroup == group }) != exerciseIndex {
+        // Same rules as computeRestTimerEndsAt; offline workouts always come from a plan.
+        guard let latest else { return nil }
+        if pending.workoutExercises.allSatisfy({ $0.sets.allSatisfy(\.isCompleted) }) { return nil }
+        if let group = pending.workoutExercises[latest.0].supersetGroup,
+           pending.workoutExercises.lastIndex(where: { $0.supersetGroup == group }) != latest.0 {
             return nil
         }
-        let started = parseDate(pending.startedAt)?.timeIntervalSince1970 ?? Date().timeIntervalSince1970
-        return (latest?.1 ?? started) + defaultRestSeconds + pending.restTimerAdjustSeconds
+        return latest.1 + (latest.2 ? warmupRestSeconds : defaultRestSeconds) + pending.restTimerAdjustSeconds
     }
 
     // MARK: - Networking
@@ -910,8 +920,8 @@ enum WatchAPIProxy {
     // MARK: - Payload shaping (mirrors toWatchWorkoutPayload in watch-connectivity.ts)
 
     /// Epoch seconds the rest timer should end at — derived purely from
-    /// already-authoritative data in `workout` (most recent set completion,
-    /// or the workout's own start if nothing's completed yet), matching
+    /// already-authoritative data in `workout` (most recent set completion),
+    /// matching
     /// computeRestTimerEndsAt in watch-connectivity.ts exactly. Never
     /// tracked as separate client-side state: that would let this proxy and
     /// the phone's own JS-driven push independently cache stale values and
@@ -919,12 +929,14 @@ enum WatchAPIProxy {
     private static func computeRestTimerEndsAt(_ workout: ApiWorkout) -> Double? {
         var anchor = parseDate(workout.startedAt)?.timeIntervalSince1970 ?? Date().timeIntervalSince1970
         var latestWorkoutExerciseId: String?
+        var latestIsWarmup = false
         for we in workout.workoutExercises {
             for s in we.sets {
                 guard let completedAt = s.completedAt, let t = parseDate(completedAt)?.timeIntervalSince1970 else { continue }
                 if t > anchor {
                     anchor = t
                     latestWorkoutExerciseId = we.id
+                    latestIsWarmup = s.isWarmup
                 }
             }
         }
@@ -939,13 +951,21 @@ enum WatchAPIProxy {
            workout.workoutExercises.last(where: { $0.supersetGroup == group })?.id != latestWorkoutExerciseId {
             return nil
         }
+        // Nothing to rest from before the first set; planFinished in
+        // superset-utils.ts: nothing to rest for after the last one.
+        if latestWorkoutExerciseId == nil { return nil }
+        if workout.planSessionId != nil,
+           workout.workoutExercises.allSatisfy({ $0.sets.allSatisfy(\.isCompleted) }) {
+            return nil
+        }
         // The finished exercise's own plan rest wins over the user default —
         // same as latestRestAnchor in watch-connectivity.ts (this used to
         // ignore it, so a per-exercise rest showed on the phone but not here).
         let exerciseRest = latestWorkoutExerciseId.flatMap { id in
             workout.workoutExercises.first(where: { $0.id == id })?.restSeconds
         }
-        return anchor + (exerciseRest ?? workout.restTimerDefaultSeconds ?? defaultRestSeconds) + (workout.restTimerAdjustSeconds ?? 0)
+        let rest = exerciseRest ?? workout.restTimerDefaultSeconds ?? defaultRestSeconds
+        return anchor + (latestIsWarmup ? min(rest, warmupRestSeconds) : rest) + (workout.restTimerAdjustSeconds ?? 0)
     }
 
     private static let isoFormatterWithFractionalSeconds: ISO8601DateFormatter = {
@@ -961,14 +981,19 @@ enum WatchAPIProxy {
 
     private static func buildWatchWorkoutPayload(
         workout: ApiWorkout,
-        previousLogs: [String: [ApiPreviousSetEntry]?]?
+        previousLogs: [String: [ApiPreviousSetEntry]?]?,
+        coached: [String: [ApiSuggestion]]?
     ) -> [String: Any] {
         let workoutExercises: [[String: Any]] = workout.workoutExercises.map { we in
             // previousLogs values are themselves optional (JSON null when no
             // history exists for that exercise) — flatten the double-optional
             // from chaining through the also-optional dictionary.
             let prevSets: [ApiPreviousSetEntry]? = (previousLogs?[we.exercise.id]).flatMap { $0 }
-            let suggestions = progressionSuggestions(previous: prevSets, repMin: we.repMin, repMax: we.repMax)
+            // The server's trainer (coaching.ts), the same values the phone shows.
+            let suggestions: [Int: (weight: Double, reps: Int)] = Dictionary(
+                (coached?[we.id] ?? []).map { ($0.setIndex, (weight: $0.weight, reps: $0.reps)) },
+                uniquingKeysWith: { first, _ in first }
+            )
             // Matched by position among working (non-warmup) sets, in display
             // order (warm-ups first), same as the phone's own hint and the JS
             // sync path — not by raw setNumber, which drifts whenever either
@@ -1025,39 +1050,6 @@ enum WatchAPIProxy {
             if a.isWarmup != b.isWarmup { return a.isWarmup }
             return a.setNumber < b.setNumber
         }
-    }
-
-    /// Mirrors suggestProgression in progression.ts (kg steps of 2.5) so the
-    /// Watch prefills the same weight × reps the phone recommends next to
-    /// each set. Keyed by working-set index of the previous session.
-    /// With a rep range (double progression): once every logged set reached
-    /// the top, all sets go up one step and restart at the bottom; otherwise
-    /// the weight holds and each set aims for one more rep. Without a range:
-    /// +2.5 kg once the first set reached 5 reps / later sets 10.
-    private static func progressionSuggestions(
-        previous: [ApiPreviousSetEntry]?,
-        repMin: Int?,
-        repMax: Int?
-    ) -> [Int: (weight: Double, reps: Int)] {
-        guard let previous, !previous.isEmpty else { return [:] }
-        var out: [Int: (weight: Double, reps: Int)] = [:]
-        if let low = repMin, let high = repMax {
-            let logged = previous.filter { $0.weight != nil && $0.reps != nil }
-            let allAtTop = !logged.isEmpty && logged.allSatisfy { ($0.reps ?? 0) >= high }
-            for (index, entry) in previous.enumerated() {
-                guard let weight = entry.weight, let reps = entry.reps else { continue }
-                out[index] = allAtTop
-                    ? (weight: weight + 2.5, reps: low)
-                    : (weight: weight, reps: min(high, max(low, reps + 1)))
-            }
-        } else {
-            for (index, entry) in previous.enumerated() {
-                guard let weight = entry.weight, let reps = entry.reps else { continue }
-                let increase = reps >= (index == 0 ? 5 : 10)
-                out[index] = (weight: weight + (increase ? 2.5 : 0), reps: reps)
-            }
-        }
-        return out
     }
 
     /// JSONSerialization needs `NSNull`, not a Swift `nil`, to represent a
@@ -1121,7 +1113,16 @@ private struct ApiSetEntry: Decodable {
     let completedAt: String?
 }
 
-private struct ApiPreviousLogsResponse: Decodable { let data: [String: [ApiPreviousSetEntry]?] }
+private struct ApiPreviousLogsResponse: Decodable {
+    let data: [String: [ApiPreviousSetEntry]?]
+    /// Keyed by workout exercise id; missing on older deploys.
+    let suggestions: [String: [ApiSuggestion]]?
+}
+private struct ApiSuggestion: Decodable {
+    let setIndex: Int
+    let weight: Double
+    let reps: Int
+}
 private struct ApiPreviousSetEntry: Decodable {
     let setNumber: Int
     let weight: Double?

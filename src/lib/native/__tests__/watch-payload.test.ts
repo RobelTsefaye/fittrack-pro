@@ -59,8 +59,13 @@ describe("toWatchWorkoutPayload", () => {
   it("matches last time and the phone's progression suggestion by working-set position", () => {
     const ex = toWatchWorkoutPayload(workout, {
       e1: [
-        { setNumber: 1, weight: 60, reps: 12, rpe: null },
-        { setNumber: 2, weight: 60, reps: 12, rpe: null },
+        {
+          date: "2026-11-01T16:00:00.000Z",
+          sets: [
+            { setNumber: 1, weight: 60, reps: 12, rpe: null },
+            { setNumber: 2, weight: 60, reps: 12, rpe: null },
+          ],
+        },
       ],
     }).workoutExercises[0];
     const [warmup, first, second] = ex.sets;

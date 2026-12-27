@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { syncPersonalRecords } from "@/lib/personal-record";
 import { readJsonBody, requireUserId, withApi } from "@/lib/api/route-handler";
 
 const patchSchema = z.object({ supersetGroup: z.number().int().nullable() });
@@ -48,6 +49,7 @@ export const DELETE = withApi(async function DELETE(
   }
 
   await prisma.workoutExercise.delete({ where: { id: weId } });
+  await syncPersonalRecords(userId, workoutExercise.exerciseId);
 
   return NextResponse.json({ success: true });
 });

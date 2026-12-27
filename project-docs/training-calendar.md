@@ -6,7 +6,7 @@ Aktivierte Trainingstage und Uhrzeit werden in `UserSettings` gespeichert. Die i
 0 = Mo … 6 = So; ein Wochentag gehört pro Plan genau einem Tag — `PATCH /api/plan-sessions/[id]` mit `weekdays`
 nimmt ihn den anderen Tagen weg). Sobald ein Plan feste Tage hat, folgt der Zeitplan (`computeTrainingSchedule`)
 diesen statt der Rotation und der `trainingWeekdays`. Die Workouts-Seite zeigt dann „Heute: Push · Starten“
-(`today-hero.tsx`, startet über `/api/plan-sessions/[id]/start`), an Ruhetagen den nächsten Tag.
+(`today-hero.tsx`, startet über `/api/plan-sessions/[id]/start`), an Ruhetagen einen verpassten oder den nächsten Tag (Regeln in `training-logic.md`).
 
 Architektur: `GET /api/calendar/schedule` liefert den Zeitplan, `src/lib/native/calendar.ts` fordert Zugriff an und ruft `EventKitPlugin` auf. Der Sync läuft beim Start/Resume, nach dem Speichern der Einstellungen und nach einem Online-Workout-Abschluss.
 

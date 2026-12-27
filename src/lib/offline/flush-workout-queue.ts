@@ -61,7 +61,11 @@ export async function flushWorkoutQueue(
           const res = await api("/api/workouts", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: op.name ?? undefined }),
+            body: JSON.stringify({
+              name: op.name ?? undefined,
+              startedAt: op.startedAt,
+              planSessionId: op.planSessionId ?? undefined,
+            }),
           });
           if (!res.ok) throw new Error(`post_workout ${res.status}`);
           const json = (await res.json()) as { data?: { id: string } };
@@ -92,7 +96,12 @@ export async function flushWorkoutQueue(
           const res = await api(`/api/workouts/${serverWorkoutId}/exercises`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ exerciseId: op.exerciseId }),
+            body: JSON.stringify({
+              exerciseId: op.exerciseId,
+              repMin: op.repMin,
+              repMax: op.repMax,
+              restSeconds: op.restSeconds,
+            }),
           });
           if (!res.ok) throw new Error(`post_exercise ${res.status}`);
           const json = (await res.json()) as { data?: { id: string } };
@@ -171,7 +180,11 @@ export async function flushWorkoutQueue(
         }
         case "complete_workout": {
           if (!serverWorkoutId) throw new Error("no_server_workout");
-          const res = await api(`/api/workouts/${serverWorkoutId}/complete`, { method: "POST" });
+          const res = await api(`/api/workouts/${serverWorkoutId}/complete`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ completedAt: op.completedAt }),
+          });
           if (!res.ok && res.status !== 404) throw new Error(`complete_workout ${res.status}`);
           await removeQueueEntries([row.id]);
           break;

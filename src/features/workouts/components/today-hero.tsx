@@ -13,12 +13,9 @@ import { STEEL, splitTone, toneVars } from "@/lib/split-hue";
 import { planHref, workoutHref } from "@/lib/workout-href";
 import type { WorkoutListItemDTO } from "@/features/workouts/workouts-list-data";
 import { trainingWeek } from "@/features/workouts/training-week";
+import { resolveToday, type TodayPlan } from "@/features/workouts/today";
 
-type PlanRow = {
-  id: string;
-  name: string;
-  sessions?: Array<{ id: string; name: string; weekdays?: number[] }>;
-};
+type PlanRow = TodayPlan;
 
 const WEEKDAY_KEYS = [
   "weekdayMon", "weekdayTue", "weekdayWed", "weekdayThu", "weekdayFri", "weekdaySat", "weekdaySun",
@@ -27,18 +24,16 @@ const WEEKDAY_KEYS = [
 /** How long the waiting plate needs to slide on and hit home before the page changes. */
 const LAUNCH_MS = 640;
 
-const boundPlan = (plans: PlanRow[] | null | undefined) =>
-  plans?.find((p) => p.sessions?.some((s) => s.weekdays?.length)) ?? null;
-
 /**
  * The opening screen: a field in today's plate colour with the week's barbell on it.
  * Shows, in this order: the running session, today's session from the plan (one tap
- * to start), today's finished session, or the rest day and what comes next.
+ * to start), one that was missed this week, today's finished session, or the rest day
+ * and what comes next. The decision itself is resolveToday.
  */
 export function TodayHero({ workouts }: { workouts: WorkoutListItemDTO[] }) {
   const { t, locale } = useI18n();
   const router = useRouter();
-  const [plan, setPlan] = useState<PlanRow | null>(null);
+  const [plans, setPlans] = useState<PlanRow[]>([]);
   // The list can be up to 45 s old (server cache); a running session must not be.
   const [active, setActive] = useState<WorkoutListItemDTO | null | undefined>(undefined);
   const [starting, setStarting] = useState(false);
@@ -48,14 +43,14 @@ export function TodayHero({ workouts }: { workouts: WorkoutListItemDTO[] }) {
     let fresh = false;
     // The last known plan first, so the day's colour is there at once.
     void loadPlansCache<PlanRow[]>().then((cached) => {
-      if (!stale && !fresh && cached) setPlan(boundPlan(cached));
+      if (!stale && !fresh && cached) setPlans(cached);
     });
     fetch("/api/plans")
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { data?: PlanRow[] } | null) => {
         if (stale || !j?.data) return;
         fresh = true;
-        setPlan(boundPlan(j.data));
+        setPlans(j.data);
       })
       .catch(() => {});
     fetch("/api/workouts?status=active&limit=1")
@@ -70,22 +65,29 @@ export function TodayHero({ workouts }: { workouts: WorkoutListItemDTO[] }) {
   }, []);
 
   const now = new Date();
-  const weekday = (now.getDay() + 6) % 7;
-  const running = active !== undefined ? active : (workouts.find((w) => !w.completedAt) ?? null);
-  const planned = plan?.sessions?.find((s) => s.weekdays?.includes(weekday)) ?? null;
-  const done = workouts.find(
-    (w) => w.completedAt && new Date(w.startedAt).toDateString() === now.toDateString(),
-  );
-  const doneToday = !!done && (!planned || done.name?.trim() === planned.name.trim());
-  const today = !running && planned && !doneToday ? planned : null;
-
-  // The next bound day after today.
-  let next: { name: string; label: string } | null = null;
-  for (let k = 1; k <= 7 && !next; k++) {
-    const d = (weekday + k) % 7;
-    const s = plan?.sessions?.find((x) => x.weekdays?.includes(d));
-    if (s) next = { name: s.name, label: k === 1 ? t("workouts.today.tomorrow") : t(`settings.${WEEKDAY_KEYS[d]}`) };
-  }
+  const known = active !== undefined ? [...(active ? [active] : []), ...workouts.filter((w) => w.completedAt)] : workouts;
+  const state = resolveToday(plans, known, now);
+  const { plan, offer } = state;
+  // A forgotten session steps aside for today's; with nothing to offer it can still be finished.
+  const running = state.running ?? (offer ? null : (known.find((w) => !w.completedAt) ?? null));
+  const today = running ? null : (offer?.session ?? null);
+  const doneToday = !!state.done;
+  const dayName = (d: number) => t(`settings.${WEEKDAY_KEYS[d]}`);
+  const offerLine =
+    offer?.kind === "missed"
+      ? t("workouts.today.missed", { day: dayName(offer.missed!) })
+      : offer?.kind === "rotation"
+        ? t("workouts.today.next")
+        : plan?.name;
+  const next = state.next && {
+    name: state.next.session.name,
+    label:
+      state.next.weekday == null
+        ? t("workouts.today.next")
+        : state.next.inDays === 1
+          ? t("workouts.today.tomorrow")
+          : dayName(state.next.weekday),
+  };
 
   const fallback = t("workouts.workoutFallback");
   const title = running
@@ -93,7 +95,7 @@ export function TodayHero({ workouts }: { workouts: WorkoutListItemDTO[] }) {
     : today
       ? today.name
       : doneToday
-        ? done!.name?.trim() || fallback
+        ? state.done!.name?.trim() || fallback
         : plan
           ? t("workouts.today.restTitle")
           : t("workouts.title");
@@ -125,7 +127,11 @@ export function TodayHero({ workouts }: { workouts: WorkoutListItemDTO[] }) {
     setStarting(true);
     const landed = new Promise((r) => setTimeout(r, LAUNCH_MS));
     try {
-      const res = await fetch(`/api/plan-sessions/${sessionId}/start`, { method: "POST" });
+      const res = await fetch(`/api/plan-sessions/${sessionId}/start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resume: true }),
+      });
       const id = res.ok ? ((await res.json()).data?.id as string | undefined) : undefined;
       if (id) {
         await landed;
@@ -152,7 +158,7 @@ export function TodayHero({ workouts }: { workouts: WorkoutListItemDTO[] }) {
             date
           )}
           {!running && !today && nextLine ? <span className="block">{nextLine}</span> : null}
-          {today ? <span className="block">{plan!.name}</span> : null}
+          {today ? <span className="block">{offerLine}</span> : null}
         </p>
       </div>
 

@@ -114,9 +114,12 @@ async function mergeOfflineWorkouts(list: WorkoutListItem[]): Promise<WorkoutLis
       startedAt: w.startedAt,
       completedAt: w.completedAt,
       durationSeconds: w.durationSeconds,
+      planSessionId: w.planSessionId,
       workoutExercises: w.workoutExercises.map((we) => ({
         exercise: { id: we.exercise.id, name: we.exercise.name },
-        sets: we.sets.map((s) => ({ id: s.id })),
+        sets: we.sets
+          .filter((s) => !s.isWarmup && (w.completedAt == null || s.isCompleted || (s.reps ?? 0) > 0))
+          .map((s) => ({ id: s.id })),
       })),
     }));
   // Native Watch queues live in the App Group rather than IndexedDB. A

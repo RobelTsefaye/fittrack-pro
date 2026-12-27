@@ -75,7 +75,7 @@ User 1──* Workout 1──* WorkoutExercise 1──* Set
 | Column | Type | Notes |
 |--------|------|-------|
 | targetSets | Int | Sets created when the day is started (default 3) |
-| repMin / repMax | Int? | Target rep range. When every working set of the last session reached `repMax`, the next suggestion adds one increment and restarts at `repMin`; otherwise +1 rep (see `src/features/workouts/progression.ts`) |
+| repMin / repMax | Int? | Target rep range. Drives the weight suggestions, see [training-logic.md](training-logic.md) |
 | restSeconds | Int? | Rest after this exercise (15–900 s); null = user default |
 
 ### Set
