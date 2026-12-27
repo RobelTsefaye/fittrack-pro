@@ -18,7 +18,7 @@ Gym-goers who want to track workouts, monitor progress, and get intelligent insi
 | Framework | Next.js 14 (App Router) |
 | Language | TypeScript |
 | Styling | Tailwind CSS + shadcn/ui |
-| Charts | Recharts |
+| Charts | Own SVG components |
 | Database | PostgreSQL |
 | ORM | Prisma |
 | Auth | NextAuth.js v5 |

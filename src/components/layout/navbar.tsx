@@ -2,24 +2,21 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import Link from "@/components/app-link";
-import { useSession } from "next-auth/react";
 import { WifiOff } from "lucide-react";
 import { useI18n } from "@/lib/i18n-provider";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { ROUTES } from "@/lib/constants";
-import { loadCachedUser } from "@/lib/cached-user";
 
 /* ── Page-title lookup for the mobile top bar ───────────────────── */
 function usePageTitle() {
   const pathname = usePathname();
   const { t } = useI18n();
 
-  if (pathname.startsWith(ROUTES.workouts))    return t("nav.workouts");
-  if (pathname.startsWith(ROUTES.plans))       return t("nav.plans");
-  if (pathname.startsWith(ROUTES.exercises))   return t("nav.exercises");
-  if (pathname.startsWith(ROUTES.settings))    return t("nav.settings");
+  // Only the four tabs: a page below them has its own back button and name.
+  if (pathname === ROUTES.workouts)  return t("nav.workouts");
+  if (pathname === ROUTES.plans)     return t("nav.plans");
+  if (pathname === ROUTES.exercises) return t("nav.exercises");
+  if (pathname === ROUTES.settings)  return t("nav.settings");
   return "";
 }
 
@@ -39,104 +36,62 @@ function subscribeOnline(callback: () => void) {
  * iOS large-title behaviour: pages render their own big heading, so the
  * compact bar title only fades in once the page has scrolled past it.
  */
-function useScrolledPastTitle(threshold = 56) {
+function useScrolledPast(threshold: number) {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const main = document.getElementById("main-content");
     if (!main) return;
-    // Pages without their own large <h1> always show the bar title.
-    const update = () => setScrolled(!main.querySelector("h1") || main.scrollTop > threshold);
+    const update = () => setScrolled(main.scrollTop > threshold);
     update();
-    // Client pages render their heading after data loads — re-check then.
-    const timers = [300, 1500].map((ms) => window.setTimeout(update, ms));
     main.addEventListener("scroll", update, { passive: true });
-    return () => {
-      timers.forEach((id) => window.clearTimeout(id));
-      main.removeEventListener("scroll", update);
-    };
+    return () => main.removeEventListener("scroll", update);
   }, [pathname, threshold]);
   return scrolled;
 }
 
-/** Visible only on mobile (< lg). */
+/**
+ * Visible only on mobile (< lg). Lies over the content without taking up space, so
+ * neither the title fading in nor the offline chip ever moves what is below: a
+ * shifting row between finger-down and finger-up used to hit the wrong target.
+ */
 export function MobileTopBar() {
   const { t } = useI18n();
-  const { data: session } = useSession();
   const title = usePageTitle();
-  const showTitle = useScrolledPastTitle();
+  const showTitle = useScrolledPast(84) && !!title;
+  const scrolled = useScrolledPast(6);
   const isOnline = useSyncExternalStore(
     subscribeOnline,
     () => navigator.onLine,
     () => true
   );
 
-  // On native the cookie session behind useSession() can silently die while
-  // the Bearer token stays valid, leaving this blank/"?" even when fully
-  // logged in — see cached-user.ts.
-  const [cachedUser] = useState(() => (typeof window === "undefined" ? {} : loadCachedUser()));
-  const displayName = session?.user?.name ?? cachedUser.name;
-  const initials = displayName
-    ?.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2) ?? "?";
-
   return (
-    // The bar's background sits on the header so it also fills the status-bar
-    // area (safe-top-pad) instead of leaving a differently coloured strip above.
-    <header
-      className={cn("shrink-0 lg:hidden", "safe-top-pad")}
-      style={{
-        background: "rgba(7,7,8,0.92)",
-        backdropFilter: "blur(16px)",
-        WebkitBackdropFilter: "blur(16px)",
-      }}
-    >
-      {/* Top bar — fixed height. The offline state shows as an inline icon
-          rather than an extra banner row on purpose: a row that inserts/
-          removes here would push the whole scroll area below it up/down. On
-          iOS that shift, landing between a finger-down and finger-up, made
-          taps register/highlight the wrong row (see MorePage). Keeping this
-          bar a constant height means connectivity changes never move content. */}
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-20 lg:hidden">
+      {/* Behind the clock and the Dynamic Island nothing may scroll through. */}
+      <div className={cn("safe-top-pad bg-background", !scrolled && "opacity-0")} />
       <div
-        className="flex h-12 items-center gap-3 px-4"
-        style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}
-      >
-        <span
-          className={cn(
-            "min-w-0 flex-1 truncate text-[0.9375rem] font-semibold tracking-tight text-white transition-all duration-200",
-            showTitle ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"
-          )}
-          aria-hidden={!showTitle}
-        >
-          {title}
-        </span>
-
-        {!isOnline && (
-          <span
-            className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[0.6875rem] font-medium text-amber-800 dark:text-amber-200"
-            aria-label={t("offline.banner")}
-          >
-            <WifiOff className="h-3 w-3 shrink-0" />
-          </span>
+        className={cn(
+          "bg-background transition-opacity duration-200",
+          showTitle ? "opacity-100" : "opacity-0"
         )}
-
-        <Link
-          href={ROUTES.settings}
-          aria-label={t("nav.settings")}
-          className="shrink-0 rounded-full transition-transform active:scale-95"
-        >
-          <Avatar className="h-8 w-8 shrink-0">
-            <AvatarFallback
-              className="text-[0.65rem] font-semibold"
-              style={{ background: "#26262B", color: "#D4FF3A" }}
-            >
-              {initials}
-            </AvatarFallback>
-          </Avatar>
-        </Link>
+        aria-hidden={!showTitle}
+      >
+        <p className="flex h-11 items-center justify-center text-[0.9375rem] font-semibold tracking-tight">
+          {title}
+        </p>
       </div>
+      {!isOnline && (
+        <span
+          className="absolute right-4 inline-flex h-7 items-center gap-1.5 rounded-full bg-[#ffc21a] px-2.5 text-xs font-semibold text-[#0b0c0f]"
+          style={{ top: "calc(env(safe-area-inset-top, 0px) + 8px)" }}
+          role="status"
+          aria-label={t("offline.banner")}
+        >
+          <WifiOff className="h-3.5 w-3.5 shrink-0" />
+          Offline
+        </span>
+      )}
     </header>
   );
 }
-
-/* Legacy named export — kept for any remaining imports */
-export { MobileTopBar as Navbar };

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Button } from "@/components/ui/button";
+import { splitTone, toneVars } from "@/lib/split-hue";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n-provider";
@@ -119,50 +120,48 @@ export function ApiTokensCard() {
   }
 
   return (
-    <div className="ios-group">
-      <div className="space-y-4 p-4">
-        <p className="text-sm text-muted-foreground">{t("settings.apiTokensClaudeHint")}</p>
+    <div className="space-y-6">
+        <p className="max-w-[60ch] text-ink2">{t("settings.apiTokensClaudeHint")}</p>
 
         {loadError ? (
-          <p className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          <p className="rounded-[18px] bg-destructive/12 px-4 py-3 font-medium text-destructive">
             {loadError}
           </p>
         ) : null}
 
         {createError ? (
-          <p className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          <p className="rounded-[18px] bg-destructive/12 px-4 py-3 font-medium text-destructive">
             {createError}
           </p>
         ) : null}
 
         {newSecret ? (
-          <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm space-y-2">
-            <p className="font-medium text-amber-900 dark:text-amber-200">
+          <div className="field space-y-4 p-5" style={toneVars(splitTone("legs"))}>
+            <p className="text-lg font-bold leading-snug">
               {t("settings.apiTokensNewOnce")}
             </p>
-            <code className="block break-all rounded bg-muted px-2 py-1.5 text-xs">{newSecret}</code>
+            <code className="block break-all rounded-[14px] bg-[#0b0c0f] px-4 py-3 text-sm text-white">{newSecret}</code>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" variant="secondary" onClick={() => void copySecret()}>
+              <button type="button" className="field-btn" data-solid onClick={() => void copySecret()}>
                 {t("settings.apiTokensCopy")}
-              </Button>
+              </button>
               {Capacitor.isNativePlatform() && (
-                <Button
+                <button
                   type="button"
-                  size="sm"
-                  variant="secondary"
+                  className="field-btn"
                   disabled={syncTokenStored}
                   onClick={() => void enableBackgroundSync()}
                 >
                   {syncTokenStored
                     ? t("settings.apiTokensSyncActive")
                     : t("settings.apiTokensSyncUse")}
-                </Button>
+                </button>
               )}
             </div>
           </div>
         ) : null}
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:[&>button]:h-13">
           <div className="flex-1 space-y-2">
             <Label htmlFor="api-token-name">{t("settings.apiTokensNameLabel")}</Label>
             <Input
@@ -178,25 +177,23 @@ export function ApiTokensCard() {
           </Button>
         </div>
 
-        <div className="space-y-2">
-          <p className="text-xs font-medium text-muted-foreground">{t("settings.apiTokensListLabel")}</p>
+        <div className="space-y-4">
+          <h2 className="section-title">{t("settings.apiTokensListLabel")}</h2>
           {rows === null ? (
-            <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+            <p className="text-ink2">{t("common.loading")}</p>
           ) : rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("settings.apiTokensEmpty")}</p>
+            <p className="text-ink2">{t("settings.apiTokensEmpty")}</p>
           ) : (
-            <ul className="space-y-2 text-sm">
+            <ul className="ios-group">
               {rows.map((r) => (
                 <li
                   key={r.id}
-                  className="flex flex-col gap-2 rounded-lg border border-border px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                  className="ios-row"
                 >
-                  <div>
-                    <span className="font-mono text-xs">{r.tokenPrefix}</span>
-                    {r.name ? (
-                      <span className="ml-2 text-muted-foreground">— {r.name}</span>
-                    ) : null}
-                    <div className="text-xs text-muted-foreground">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{r.name || r.tokenPrefix}</p>
+                    {r.name ? <p className="text-sm text-ink2">{r.tokenPrefix}</p> : null}
+                    <div className="text-sm text-ink2">
                       {r.lastUsedAt
                         ? t("settings.apiTokensLastUsed", {
                             date: new Date(r.lastUsedAt).toLocaleString(),
@@ -206,8 +203,7 @@ export function ApiTokensCard() {
                   </div>
                   <Button
                     type="button"
-                    variant="outline"
-                    size="sm"
+                    variant="destructive"
                     className="shrink-0"
                     disabled={busyId === r.id}
                     onClick={() => void revoke(r.id)}
@@ -219,7 +215,6 @@ export function ApiTokensCard() {
             </ul>
           )}
         </div>
-      </div>
     </div>
   );
 }

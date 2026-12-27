@@ -17,13 +17,13 @@ export function BackButton({ href = ROUTES.settings }: { href?: string }) {
 
   return (
     <Button
-      variant="ghost"
-      size="sm"
-      className="-ml-2 mb-1 inline-flex gap-1 text-[var(--sys-label2)]"
+      variant="outline"
+      size="icon"
+      className="mb-5 flex"
+      aria-label={t("common.back")}
       onClick={() => router.push(href)}
     >
-      <ArrowLeft className="h-4 w-4" />
-      {t("common.back")}
+      <ArrowLeft />
     </Button>
   );
 }

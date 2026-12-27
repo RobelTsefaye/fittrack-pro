@@ -18,7 +18,8 @@
     "sectionTools": "Tools",
     "sectionAccount": "Account",
     "more": "More",
-    "bodyTracking": "Body"
+    "bodyTracking": "Body",
+    "settingsShort": "Settings"
   },
   "navbar": {
     "settings": "Settings",
@@ -74,7 +75,7 @@
   },
   "landing": {
     "language": "Language",
-    "tagline": "The intelligent fitness tracker built for serious lifters. Log workouts, track progress, and get AI-ready insights.",
+    "tagline": "FitTrack Pro logs your lifting and cardio. Every session is a plate on the bar.",
     "getStarted": "Get Started",
     "signIn": "Sign In",
     "featureWorkoutsTitle": "Track Workouts",
@@ -85,7 +86,18 @@
     "featureAiDesc": "Structured data designed for intelligent analysis and coaching.",
     "featureOfflineTitle": "Works Offline",
     "featureOfflineDesc": "Train without internet. Everything syncs automatically when you're back online.",
-    "footer": "FitTrack Pro — Portfolio project"
+    "footer": "FitTrack Pro, portfolio project",
+    "headline": "Load your week.",
+    "scene": "Barbell with {count} plates",
+    "pick": "Put trainings on the bar",
+    "trainings": {
+      "push": "Push",
+      "pull": "Pull",
+      "legs": "Legs",
+      "upper": "Upper body",
+      "cardio": "Cardio"
+    },
+    "aiQuestion": "Where have I stalled for four weeks, and what do I change?"
   },
   "settings": {
     "title": "Settings",
@@ -178,7 +190,8 @@
     "badgeDefault": "Default",
     "badgeSkipped": "Skipped",
     "badgeMoved": "Moved",
-    "badgeCustom": "Custom"
+    "badgeCustom": "Custom",
+    "entryLine": "{day}, {time}, {minutes} min"
   },
   "dashboard": {
     "welcome": "Welcome back",
@@ -309,8 +322,9 @@
     "restTimerSkipForward": "Skip forward 10 seconds",
     "restTimerRewind": "Rewind 10 seconds",
     "restTimerDismiss": "Dismiss rest timer",
-    "previousTrainingHint": "Last session: {values}",
-    "progressionHint": "Next: {values}",
+    "previousTrainingHint": "Last time {values}",
+    "suggestion": "Suggestion",
+    "useSuggestion": "Use {values}",
     "restDoneToast": "Rest time is up.",
     "restNotificationTitle": "FitTrack — Rest",
     "restNotificationBody": "Your rest period has ended.",
@@ -340,7 +354,7 @@
     "cancelWorkout": "Cancel workout",
     "completeSetAria": "Complete set {n}",
     "deleteSetAria": "Delete set {n}",
-    "newPrToast": "New personal record! 🏆",
+    "newPrToast": "New personal record!",
     "newPrToastDesc": "{weight} {unit} × {reps}",
     "progressSets": "Sets",
     "progressVolume": "Volume",
@@ -358,7 +372,7 @@
     "supersetLabel": "Superset",
     "supersetGroupWithNext": "Superset with next",
     "supersetDissolve": "Dissolve superset",
-    "sameAsSet": "Same as set {n}: {weight} × {reps}",
+    "sameAsSet": "Same as set {n}",
     "platesPerSide": "Per side: {plates}",
     "weightDown": "Decrease weight",
     "weightUp": "Increase weight",
@@ -372,20 +386,48 @@
     "summaryNoteSaved": "Note saved",
     "week": {
       "title": "This week",
-      "sessionOne": "session",
-      "sessionMany": "sessions",
+      "sessionOne": "workout",
+      "sessionMany": "workouts",
       "sets": "sets",
       "time": "time",
       "streak": "weeks in a row",
-      "streakHint": "Weeks in a row with at least one workout"
+      "streakHint": "Weeks in a row with at least one workout",
+      "setsIn": "sets in",
+      "hours": "hours",
+      "streakLine": "weeks in a row",
+      "empty": "No workout yet this week."
     },
     "today": {
       "title": "Today",
       "start": "Start",
       "tomorrow": "Tomorrow",
       "rest": "Rest day today",
-      "done": "{name} done today"
-    }
+      "done": "{name} done today",
+      "restTitle": "Rest day",
+      "resume": "Continue workout",
+      "running": "In progress",
+      "doneShort": "Done for today",
+      "free": "Free workout",
+      "scene": "Barbell loaded with {count} plates, one per workout this week"
+    },
+    "period": {
+      "today": "Today",
+      "thisWeek": "This week",
+      "lastWeek": "Last week",
+      "earlier": "Earlier"
+    },
+    "completeSet": "Complete set",
+    "setLabel": "Set {n}",
+    "warmupSet": "Warm-up set",
+    "live": "Live",
+    "setsOf": "{done} of {total} sets",
+    "moved": "{volume} moved",
+    "offlineTitle": "You're offline",
+    "offlineHint": "This workout wasn't saved before you went offline. You can start a new one offline instead.",
+    "offlineStart": "Start offline",
+    "openSet": "open",
+    "finishShort": "Finish",
+    "nameShort": "Name"
   },
   "cardio": {
     "pickTitle": "Start cardio",
@@ -487,7 +529,13 @@
     "restDefault": "Default",
     "fixedDays": "Fixed days",
     "cardioAfter": "Cardio afterwards",
-    "cardioAfterHint": "Offer treadmill, bike or elliptical on the Watch after this day"
+    "cardioAfterHint": "Offer treadmill, bike or elliptical on the Watch after this day",
+    "reorderDay": "Move day",
+    "reorderExercise": "Move exercise",
+    "repMin": "Minimum reps",
+    "repMax": "Maximum reps",
+    "noDays": "No training days yet",
+    "start": "Start"
   },
   "exercises": {
     "title": "Exercises",
@@ -509,7 +557,7 @@
     "trendEmpty": "Complete at least two workouts with this exercise to see estimated strength progress (Epley 1RM per session).",
     "addExerciseDialogTitle": "Add Exercise",
     "addExerciseDialogDesc": "Search and select an exercise to add to your workout",
-    "searchPlaceholder": "Search exercises…",
+    "searchPlaceholder": "Search",
     "all": "All",
     "noSearchResults": "No exercises found",
     "offlinePickerNoCache": "No exercise list stored yet. Open Exercises once while online to cache it for offline use.",
@@ -549,7 +597,10 @@
     "formCreateSubmit": "Create exercise",
     "deleteTitle": "Delete exercise",
     "deleteDescription": "Are you sure you want to delete \"{name}\"? This cannot be undone.",
-    "deleting": "Deleting…"
+    "deleting": "Deleting…",
+    "bestSet": "Best set",
+    "noPrYet": "No record yet",
+    "filterEquipment": "Equipment"
   },
   "bodyWeight": {
     "title": "Body Weight",

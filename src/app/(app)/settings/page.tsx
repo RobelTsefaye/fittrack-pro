@@ -4,10 +4,15 @@ import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { CalendarDays, Download, HeartPulse, KeyRound, Settings2 } from "lucide-react";
 import { RequireAuth } from "@/components/auth/require-auth";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { FitTitle } from "@/components/plate/fit-title";
+import { Plate } from "@/components/plate/plate";
+import { STEEL, toneVars } from "@/lib/split-hue";
 import { loadCachedUser } from "@/lib/cached-user";
 import { useI18n } from "@/lib/i18n-provider";
 import { SettingsRow } from "@/features/settings/components/settings-row";
+
+/** A darker steel, so the plate stands out from the field it lies on. */
+const ACCOUNT_PLATE = { hue: "#8d939c", ink: "#0b0c0f" };
 
 export default function SettingsPage() {
   const { t } = useI18n();
@@ -25,24 +30,18 @@ export default function SettingsPage() {
 
   return (
     <RequireAuth>
-      <div className="space-y-5">
-        <div>
-          <h1 className="page-title">{t("settings.title")}</h1>
-          <p className="mt-0.5 text-sm text-[var(--sys-label2)]">{t("settings.subtitle")}</p>
-        </div>
-        <div className="ios-group">
-          <div className="ios-row py-4">
-            <Avatar className="h-11 w-11 shrink-0">
-              <AvatarFallback className="bg-primary/10 text-[0.7rem] font-semibold text-primary">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[0.9375rem] font-semibold">{name ?? "—"}</p>
-              <p className="truncate text-[0.8125rem] text-[var(--sys-label2)]">{email ?? ""}</p>
-            </div>
+      <div className="max-w-2xl space-y-6">
+        <h1 className="page-title">{t("settings.title")}</h1>
+        {/* The account as a steel plate: the one training-neutral colour. */}
+        <section className="field flex min-h-28 items-center gap-4 p-5" style={toneVars(STEEL)}>
+          <div className="min-w-0 flex-1 pr-24">
+            <FitTitle as="p" max={40}>
+              {name ?? t("settings.profile")}
+            </FitTitle>
+            {email ? <p className="mt-1 truncate font-medium">{email}</p> : null}
           </div>
-        </div>
+          <Plate label={initials} tone={ACCOUNT_PLATE} className="absolute -right-7 top-1/2 h-36 w-36 -translate-y-1/2" />
+        </section>
         <div className="ios-group">
           <SettingsRow
             href="/settings/preferences"

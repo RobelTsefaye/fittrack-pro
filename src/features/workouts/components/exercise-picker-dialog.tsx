@@ -10,11 +10,12 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Search, Plus, Loader2, ExternalLink } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { Search, Plus, ExternalLink } from "lucide-react";
 import { MUSCLE_GROUPS, exercisePath } from "@/lib/constants";
 import { useI18n } from "@/lib/i18n-provider";
+import { equipmentLabel, muscleGroupLabel } from "@/lib/muscle-group-label";
+import { muscleTone, toneVars } from "@/lib/split-hue";
 import { loadExerciseCatalog, saveExerciseCatalog } from "@/lib/offline/workout-offline-store";
 
 export type ExercisePickerExercise = {
@@ -23,13 +24,6 @@ export type ExercisePickerExercise = {
   muscleGroup: string;
   equipment: string;
 };
-
-function formatLabel(value: string) {
-  return value
-    .replace(/_/g, " ")
-    .toLowerCase()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
 
 function filterExercises(list: ExercisePickerExercise[], search: string, muscleGroup: string) {
   let out = list;
@@ -127,109 +121,91 @@ export function ExercisePickerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85dvh] flex-col sm:max-w-md pt-[env(safe-area-inset-top,0px)]">
+      <DialogContent className="flex h-[92dvh] flex-col !pb-0 sm:h-[min(80dvh,48rem)] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("exercises.addExerciseDialogTitle")}</DialogTitle>
-          <DialogDescription>{t("exercises.addExerciseDialogDesc")}</DialogDescription>
+          <DialogDescription className="sr-only">{t("exercises.addExerciseDialogDesc")}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
           <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-ink2" />
             <Input
+              type="search"
               placeholder={t("exercises.searchPlaceholder")}
+              aria-label={t("exercises.searchPlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-8"
+              className="!rounded-full pl-12"
             />
           </div>
 
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
-            <button
-              type="button"
-              onClick={() => setMuscleGroup("")}
-              className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
-                !muscleGroup
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground hover:text-foreground"
-              }`}
-            >
+          <div className="no-scrollbar -mx-6 flex gap-2 overflow-x-auto px-6">
+            <button type="button" className="chip" data-all aria-pressed={!muscleGroup} onClick={() => setMuscleGroup("")}>
               {t("exercises.all")}
             </button>
             {MUSCLE_GROUPS.map((mg) => (
               <button
                 key={mg}
                 type="button"
+                className="chip"
+                style={toneVars(muscleTone(mg))}
+                aria-pressed={muscleGroup === mg}
                 onClick={() => setMuscleGroup(mg === muscleGroup ? "" : mg)}
-                className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
-                  muscleGroup === mg
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted text-muted-foreground hover:text-foreground"
-                }`}
               >
-                {formatLabel(mg)}
+                {muscleGroupLabel(t, mg)}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto -mx-4 px-4">
-          {fetching ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <div className="-mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
+          {fetching && exercises.length === 0 ? (
+            <div className="space-y-2" aria-hidden>
+              {[...Array(7)].map((_, i) => (
+                <div key={i} className="skeleton h-16 !bg-raised" />
+              ))}
             </div>
           ) : exercises.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
+            <p className="py-8 text-ink2">
               {offlineMode ? t("exercises.offlinePickerNoCache") : t("exercises.noSearchResults")}
             </p>
           ) : (
-            <div className="space-y-1">
+            <ul className={fetching ? "opacity-60 transition-opacity" : "transition-opacity"}>
               {exercises.map((exercise) => (
-                <div
-                  key={exercise.id}
-                  className="flex w-full items-center gap-2 rounded-lg p-2.5 hover:bg-muted transition-colors"
-                >
+                <li key={exercise.id} className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => onSelect(exercise)}
                     disabled={loading}
-                    className="min-w-0 flex-1 text-left disabled:opacity-50"
+                    className="group flex min-h-16 min-w-0 flex-1 items-center gap-3.5 text-left disabled:opacity-50"
                   >
-                    <p className="text-sm font-medium">{exercise.name}</p>
-                    <div className="flex gap-1.5 mt-0.5">
-                      <Badge variant="secondary" className="text-[10px]">
-                        {formatLabel(exercise.muscleGroup)}
-                      </Badge>
-                      <Badge variant="outline" className="text-[10px]">
-                        {formatLabel(exercise.equipment)}
-                      </Badge>
-                    </div>
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tone text-tone-ink transition-transform duration-300 ease-[var(--ease-out)] group-hover:rotate-90"
+                      style={toneVars(muscleTone(exercise.muscleGroup))}
+                    >
+                      <Plus className="h-5 w-5" strokeWidth={2.6} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold tracking-tight">{exercise.name}</span>
+                      <span className="block truncate text-sm text-ink2">
+                        {muscleGroupLabel(t, exercise.muscleGroup)}, {equipmentLabel(t, exercise.equipment)}
+                      </span>
+                    </span>
                   </button>
                   <Link
                     href={exercisePath(exercise.id)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-background hover:text-foreground"
+                    className={buttonVariants({ variant: "ghost", size: "icon" })}
                     title={t("exercises.pickerOpenDetail")}
                     aria-label={t("exercises.pickerOpenDetail")}
-                    onClick={(e) => e.stopPropagation()}
                   >
-                    <ExternalLink className="h-4 w-4" />
+                    <ExternalLink className="!size-4" />
                   </Link>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="h-9 w-9 shrink-0"
-                    disabled={loading}
-                    onClick={() => onSelect(exercise)}
-                    aria-label={t("workouts.addExercise")}
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </div>
       </DialogContent>

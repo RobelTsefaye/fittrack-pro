@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/app-link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { ChevronRight, Dumbbell } from "lucide-react";
+import { Plate } from "@/components/plate/plate";
+import { useWorkoutTimer } from "@/features/workouts/hooks/use-workout-timer";
+import { splitTone, toneVars } from "@/lib/split-hue";
 import { useI18n } from "@/lib/i18n-provider";
 import { workoutHref } from "@/lib/workout-href";
 import { Capacitor } from "@capacitor/core";
@@ -34,7 +36,7 @@ export function ActiveWorkoutBanner({ initialActive = null }: { initialActive?: 
   const isNative = Capacitor.isNativePlatform();
   const [active, setActive] = useState<ActiveItem | null>(initialActive);
   const [nativeWatchOffline, setNativeWatchOffline] = useState<NativeWatchOfflineItem | null>(null);
-  // Server already gave us an accurate snapshot for the very first paint —
+  // When the server already gave us a snapshot for the very first paint —
   // skip the redundant client refetch on mount so the banner can't pop
   // in/out mid-tap right after navigation (that shift used to make taps on
   // the list below register on the wrong row, e.g. on the "Mehr" page).
@@ -44,8 +46,8 @@ export function ActiveWorkoutBanner({ initialActive = null }: { initialActive?: 
   // refetch is still skipped.
   const lastFetchedAt = useRef(0);
   useEffect(() => {
-    lastFetchedAt.current = Date.now();
-  }, []);
+    if (initialActive) lastFetchedAt.current = Date.now();
+  }, [initialActive]);
 
   const fetchActive = useCallback(async () => {
     // No synchronous setState here — this is invoked straight from effect
@@ -134,21 +136,13 @@ export function ActiveWorkoutBanner({ initialActive = null }: { initialActive?: 
   // against (see lastFetchedAt comment above).
   if (nativeWatchOffline) {
     return (
-      <div className="shrink-0 border-b border-amber-500/20 bg-amber-500/10 px-2 py-1.5">
-        <Link
-          href={workoutHref(nativeWatchOffline.id)}
-          className="flex items-center gap-3 rounded-xl px-3 py-2 transition-colors hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={`Watch-Training öffnen: ${nativeWatchOffline.name}`}
-        >
-          <Dumbbell className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden />
-          <span className="min-w-0 truncate text-sm">
-            <span className="font-semibold text-foreground">Watch-Training offline aktiv</span>
-            <span className="mx-1.5 text-[var(--sys-label3)]">—</span>
-            <span className="text-[var(--sys-label2)]">{nativeWatchOffline.name}</span>
-          </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-[var(--sys-label3)]" aria-hidden />
-        </Link>
-      </div>
+      <NowBar
+        href={workoutHref(nativeWatchOffline.id)}
+        name={nativeWatchOffline.name}
+        startedAt={nativeWatchOffline.startedAt}
+        note="Watch-Training offline aktiv"
+        ariaLabel={`Watch-Training öffnen: ${nativeWatchOffline.name}`}
+      />
     );
   }
   const signedOut = isNative ? nativeToken === false : status === "unauthenticated";
@@ -168,31 +162,42 @@ export function ActiveWorkoutBanner({ initialActive = null }: { initialActive?: 
   const title = active.name?.trim() || t("workouts.workoutFallback");
 
   return (
-    <div className="shrink-0 border-b border-primary/15 bg-primary/8 dark:bg-primary/12 px-2 py-1.5">
-      <Link
-        href={workoutHref(active.id)}
-        className="flex items-center gap-3 rounded-xl px-3 py-2 transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={t("workouts.activeSessionBannerAria", { name: title })}
-      >
-        {/* Pulsing indicator */}
-        <span className="relative flex h-2.5 w-2.5 shrink-0">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" />
-        </span>
+    <NowBar
+      href={workoutHref(active.id)}
+      name={title}
+      startedAt={active.startedAt}
+      note={t("workouts.activeSessionBanner")}
+      ariaLabel={t("workouts.activeSessionBannerAria", { name: title })}
+    />
+  );
+}
 
-        {/* Icon + text */}
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          <Dumbbell className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-          <span className="min-w-0 truncate text-sm">
-            <span className="font-semibold text-foreground">{t("workouts.activeSessionBanner")}</span>
-            <span className="mx-1.5 text-[var(--sys-label3)]">—</span>
-            <span className="text-[var(--sys-label2)]">{title}</span>
-          </span>
-        </span>
-
-        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--sys-label3)]" aria-hidden />
-      </Link>
-    </div>
+/** The running session as a plate that keeps turning, one tap away from every page. */
+function NowBar({
+  href,
+  name,
+  startedAt,
+  note,
+  ariaLabel,
+}: {
+  href: string;
+  name: string;
+  startedAt: string;
+  note: string;
+  ariaLabel: string;
+}) {
+  const start = useMemo(() => new Date(startedAt), [startedAt]);
+  const { formatted } = useWorkoutTimer(start);
+  const tone = splitTone(name);
+  return (
+    <Link href={href} className="now-bar" style={toneVars(tone)} aria-label={ariaLabel}>
+      <Plate tone={{ hue: tone.ink, ink: tone.hue }} className="spin h-11 w-11" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-base font-bold leading-tight tracking-tight">{name}</span>
+        <span className="block truncate text-[0.8125rem] font-medium leading-tight">{note}</span>
+      </span>
+      <span className="font-display text-xl font-bold">{formatted}</span>
+    </Link>
   );
 }
 

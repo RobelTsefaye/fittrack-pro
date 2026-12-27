@@ -6,8 +6,8 @@
 //   RSC fetches      → network-first, cache fallback → enables offline navigation
 //   Everything else  → network-first, cache fallback
 
-const CACHE = "fittrack-v13-pwa";
-const SW_VERSION = "13.0";
+const CACHE = "fittrack-v14-pwa";
+const SW_VERSION = "14.0";
 
 // Routes to pre-cache when the app requests it (via postMessage)
 const KEY_ROUTES = [

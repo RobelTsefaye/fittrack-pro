@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Target } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n-provider";
 
 function epley(weight: number, reps: number) {
@@ -24,93 +22,70 @@ interface OneRMCalculatorProps {
 }
 
 export function OneRMCalculator({ initialWeight = 0, initialReps = 5, weightUnit }: OneRMCalculatorProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [weight, setWeight] = useState(initialWeight > 0 ? initialWeight : 0);
   const [reps, setReps] = useState(initialReps);
 
   const unit = weightUnit.toLowerCase();
   const oneRM = epley(weight, reps);
+  const tile = "block rounded-[20px] border-2 border-transparent bg-raised pt-2 pb-2.5 transition-colors focus-within:border-foreground";
 
   return (
-    <div className="ios-group overflow-hidden">
-      <div className="flex items-center gap-2 px-4 pt-4 pb-3 border-b border-[var(--sys-separator)]">
-        <Target className="h-4 w-4 text-primary shrink-0" />
-        <h3 className="text-[0.9rem] font-semibold">{t("records.oneRmTitle")}</h3>
-      </div>
-
-      {/* Inputs */}
-      <div className="flex gap-4 px-4 py-4">
-        <label className="flex-1">
-          <span className="block text-[0.68rem] font-semibold uppercase tracking-wider text-[var(--sys-label3)] mb-1.5">
-            {t("records.weight")} ({unit})
-          </span>
+    <section className="rounded-[28px] bg-card p-5 sm:p-7">
+      <h2 className="section-title">{t("records.oneRmTitle")}</h2>
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <label className={tile}>
           <input
             type="number"
+            inputMode="decimal"
             min={0}
             step={2.5}
             value={weight || ""}
             onChange={(e) => setWeight(parseFloat(e.target.value) || 0)}
             placeholder="0"
-            className="w-full rounded-xl border border-[var(--sys-separator)] bg-[var(--sys-fill)] px-3 py-2.5 text-[0.95rem] font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="big-field no-spin"
           />
+          <span className="block text-center text-sm font-medium text-ink2">{unit}</span>
         </label>
-        <label className="w-24">
-          <span className="block text-[0.68rem] font-semibold uppercase tracking-wider text-[var(--sys-label3)] mb-1.5">
-            {t("records.reps")}
-          </span>
+        <label className={tile}>
           <input
             type="number"
+            inputMode="numeric"
             min={1}
             max={30}
             step={1}
             value={reps}
             onChange={(e) => setReps(parseInt(e.target.value) || 1)}
-            className="w-full rounded-xl border border-[var(--sys-separator)] bg-[var(--sys-fill)] px-3 py-2.5 text-[0.95rem] font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="big-field no-spin"
           />
+          <span className="block text-center text-sm font-medium text-ink2">{t("records.reps")}</span>
         </label>
       </div>
 
-      {/* Result */}
       {oneRM > 0 && (
-        <div className="px-4 pb-4 space-y-3">
-          <div className="rounded-xl bg-primary/8 px-4 py-3 flex items-baseline justify-between">
-            <span className="text-[0.78rem] font-semibold text-primary/80 uppercase tracking-wide">
-              {t("records.estimated1RMShort")}
-            </span>
-            <span className="text-[1.6rem] font-bold text-primary leading-none">
-              {Math.round(oneRM)} <span className="text-[0.85rem] font-semibold">{unit}</span>
-            </span>
-          </div>
-
-          {/* Percentage table */}
-          <div className="rounded-xl border border-[var(--sys-separator)] overflow-hidden">
-            <div className="grid grid-cols-3 bg-[var(--sys-fill)] px-3 py-1.5 text-[0.62rem] font-semibold uppercase tracking-wider text-[var(--sys-label3)]">
-              <span>% 1RM</span>
-              <span className="text-center">{t("records.reps")}</span>
-              <span className="text-right">{t("records.weight")}</span>
+        <dl className="mt-6 space-y-1.5" aria-live="polite">
+          {REP_PERCENTAGES.map(([count, pct]) => (
+            // How much is left of the maximum at each rep count, as a bar.
+            <div key={count} className="grid grid-cols-[4.5rem_1fr] items-center gap-3">
+              <dt className="text-[0.9375rem] text-ink2">
+                {count} {t("records.reps")}
+              </dt>
+              <dd className="relative h-10">
+                <span
+                  aria-hidden
+                  className={`absolute inset-y-0 left-0 rounded-xl transition-[width] duration-500 ease-[var(--ease-out)] ${count === reps ? "bg-tone" : "bg-raised"}`}
+                  style={{ width: `${pct}%` }}
+                />
+                <span
+                  className={`relative flex h-full items-center px-3.5 font-bold ${count === reps ? "text-tone-ink" : ""}`}
+                >
+                  {Math.round((pct / 100) * oneRM).toLocaleString(locale)} {unit}
+                </span>
+              </dd>
             </div>
-            {REP_PERCENTAGES.map(([repCount, pct]) => (
-              <div
-                key={repCount}
-                className={cn(
-                  "grid grid-cols-3 items-center px-3 py-2 border-t border-[var(--sys-separator)] text-[0.78rem]",
-                  repCount === reps ? "bg-primary/6 font-semibold" : ""
-                )}
-              >
-                <span className={cn("text-[var(--sys-label2)]", repCount === reps && "text-primary")}>
-                  {pct}%
-                </span>
-                <span className={cn("text-center text-[var(--sys-label2)]", repCount === reps && "text-primary")}>
-                  {repCount}
-                </span>
-                <span className={cn("text-right font-medium", repCount === reps && "text-primary")}>
-                  {Math.round((pct / 100) * oneRM)} {unit}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+          ))}
+        </dl>
       )}
-    </div>
+    </section>
   );
 }

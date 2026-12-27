@@ -9,6 +9,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -91,7 +92,7 @@ export function ExerciseFormDialog({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+            <div className="rounded-[18px] bg-destructive/12 px-4 py-3 font-medium text-destructive">
               {error}
             </div>
           )}
@@ -110,34 +111,32 @@ export function ExerciseFormDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="muscleGroup">{t("exercises.formMuscleGroup")}</Label>
-              <select
+              <NativeSelect
                 id="muscleGroup"
                 name="muscleGroup"
                 defaultValue={exercise?.muscleGroup ?? "CHEST"}
-                className="flex h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {MUSCLE_GROUPS.map((mg) => (
                   <option key={mg} value={mg}>
                     {muscleGroupLabel(t, mg)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="equipment">{t("exercises.formEquipment")}</Label>
-              <select
+              <NativeSelect
                 id="equipment"
                 name="equipment"
                 defaultValue={exercise?.equipment ?? "BARBELL"}
-                className="flex h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {EQUIPMENT_TYPES.map((eq) => (
                   <option key={eq} value={eq}>
                     {equipmentLabel(t, eq)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           </div>
 
@@ -152,7 +151,7 @@ export function ExerciseFormDialog({
             />
           </div>
 
-          <div className="flex justify-end gap-2">
+          <div className="grid grid-cols-2 gap-2 pt-2 [&>button]:h-13">
             <Button
               type="button"
               variant="outline"

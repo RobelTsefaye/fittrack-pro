@@ -18,7 +18,8 @@
     "health": "Gesundheit",
     "sectionTools": "Tools",
     "more": "Mehr",
-    "bodyTracking": "Körper"
+    "bodyTracking": "Körper",
+    "settingsShort": "Mehr"
   },
   "navbar": {
     "settings": "Einstellungen",
@@ -74,7 +75,7 @@
   },
   "landing": {
     "language": "Sprache",
-    "tagline": "Der intelligente Fitness-Tracker für ambitioniertes Training. Workouts protokollieren, Fortschritt messen und KI-taugliche Auswertungen nutzen.",
+    "tagline": "FitTrack Pro protokolliert dein Krafttraining und Cardio. Jede Einheit ist eine Scheibe auf der Stange.",
     "getStarted": "Loslegen",
     "signIn": "Anmelden",
     "featureWorkoutsTitle": "Workouts erfassen",
@@ -84,8 +85,19 @@
     "featureAiTitle": "KI-bereit",
     "featureAiDesc": "Strukturierte Daten für intelligente Analyse und Coaching.",
     "featureOfflineTitle": "Funktioniert offline",
-    "featureOfflineDesc": "Trainiere ohne Internet. Alles synchronisiert sich automatisch wenn du wieder online bist.",
-    "footer": "FitTrack Pro — Portfolio-Projekt"
+    "featureOfflineDesc": "Trainiere ohne Internet. Sobald du wieder online bist, synchronisiert sich alles von selbst.",
+    "footer": "FitTrack Pro, Portfolio-Projekt",
+    "headline": "Lade deine Woche.",
+    "scene": "Langhantel mit {count} Scheiben",
+    "pick": "Trainings auf die Stange legen",
+    "trainings": {
+      "push": "Push",
+      "pull": "Pull",
+      "legs": "Beine",
+      "upper": "Oberkörper",
+      "cardio": "Cardio"
+    },
+    "aiQuestion": "Wo stagniere ich seit vier Wochen, und was ändere ich?"
   },
   "settings": {
     "title": "Einstellungen",
@@ -178,7 +190,8 @@
     "badgeDefault": "Standard",
     "badgeSkipped": "Übersprungen",
     "badgeMoved": "Verschoben",
-    "badgeCustom": "Angepasst"
+    "badgeCustom": "Angepasst",
+    "entryLine": "{day}, {time} Uhr, {minutes} min"
   },
   "dashboard": {
     "welcome": "Willkommen zurück",
@@ -309,8 +322,9 @@
     "restTimerSkipForward": "10 Sekunden vorspulen",
     "restTimerRewind": "10 Sekunden zurückspulen",
     "restTimerDismiss": "Pausentimer schließen",
-    "previousTrainingHint": "Letztes Training: {values}",
-    "progressionHint": "Nächster Satz: {values}",
+    "previousTrainingHint": "Zuletzt {values}",
+    "suggestion": "Vorschlag",
+    "useSuggestion": "{values} übernehmen",
     "restDoneToast": "Pausenzeit ist um.",
     "restNotificationTitle": "FitTrack — Pause",
     "restNotificationBody": "Die Pausenzeit ist abgelaufen.",
@@ -340,7 +354,7 @@
     "cancelWorkout": "Workout abbrechen",
     "completeSetAria": "Satz {n} abhaken",
     "deleteSetAria": "Satz {n} löschen",
-    "newPrToast": "Neuer persönlicher Rekord! 🏆",
+    "newPrToast": "Neuer persönlicher Rekord!",
     "newPrToastDesc": "{weight} {unit} × {reps}",
     "progressSets": "Sätze",
     "progressVolume": "Volumen",
@@ -358,7 +372,7 @@
     "supersetLabel": "Superset",
     "supersetGroupWithNext": "Mit nächster Übung zum Superset",
     "supersetDissolve": "Superset auflösen",
-    "sameAsSet": "Wie Satz {n}: {weight} × {reps}",
+    "sameAsSet": "Wie Satz {n}",
     "platesPerSide": "Pro Seite: {plates}",
     "weightDown": "Gewicht verringern",
     "weightUp": "Gewicht erhöhen",
@@ -372,20 +386,48 @@
     "summaryNoteSaved": "Notiz gespeichert",
     "week": {
       "title": "Diese Woche",
-      "sessionOne": "Einheit",
-      "sessionMany": "Einheiten",
+      "sessionOne": "Training",
+      "sessionMany": "Trainings",
       "sets": "Sätze",
       "time": "Zeit",
       "streak": "Wochen am Stück",
-      "streakHint": "Wochen in Folge mit mindestens einem Training"
+      "streakHint": "Wochen in Folge mit mindestens einem Training",
+      "setsIn": "Sätze in",
+      "hours": "Stunden",
+      "streakLine": "Wochen am Stück",
+      "empty": "Noch kein Training diese Woche."
     },
     "today": {
       "title": "Heute",
       "start": "Starten",
       "tomorrow": "Morgen",
       "rest": "Heute Ruhetag",
-      "done": "{name} heute erledigt"
-    }
+      "done": "{name} heute erledigt",
+      "restTitle": "Ruhetag",
+      "resume": "Weiter trainieren",
+      "running": "Läuft gerade",
+      "doneShort": "Heute erledigt",
+      "free": "Freies Workout",
+      "scene": "Langhantel mit {count} Scheiben, eine pro Training diese Woche"
+    },
+    "period": {
+      "today": "Heute",
+      "thisWeek": "Diese Woche",
+      "lastWeek": "Letzte Woche",
+      "earlier": "Früher"
+    },
+    "completeSet": "Satz abhaken",
+    "setLabel": "Satz {n}",
+    "warmupSet": "Aufwärmsatz",
+    "live": "Läuft",
+    "setsOf": "{done} von {total} Sätzen",
+    "moved": "{volume} bewegt",
+    "offlineTitle": "Du bist offline",
+    "offlineHint": "Dieses Workout wurde vorher nicht gespeichert. Du kannst stattdessen ein neues offline starten.",
+    "offlineStart": "Offline starten",
+    "openSet": "offen",
+    "finishShort": "Beenden",
+    "nameShort": "Name"
   },
   "cardio": {
     "pickTitle": "Cardio starten",
@@ -487,7 +529,13 @@
     "restDefault": "Standard",
     "fixedDays": "Feste Tage",
     "cardioAfter": "Cardio danach",
-    "cardioAfterHint": "Nach diesem Tag Laufband, Rad oder Crosstrainer auf der Uhr anbieten"
+    "cardioAfterHint": "Nach diesem Tag Laufband, Rad oder Crosstrainer auf der Uhr anbieten",
+    "reorderDay": "Tag verschieben",
+    "reorderExercise": "Übung verschieben",
+    "repMin": "Wiederholungen mindestens",
+    "repMax": "Wiederholungen höchstens",
+    "noDays": "Noch ohne Trainingstage",
+    "start": "Starten"
   },
   "exercises": {
     "title": "Übungen",
@@ -509,7 +557,7 @@
     "trendEmpty": "Mindestens zwei Workouts mit dieser Übung abschließen, um den Kraftverlauf zu sehen.",
     "addExerciseDialogTitle": "Übung hinzufügen",
     "addExerciseDialogDesc": "Suche und wähle eine Übung für dein Workout",
-    "searchPlaceholder": "Übungen suchen…",
+    "searchPlaceholder": "Suchen",
     "all": "Alle",
     "noSearchResults": "Keine Übungen gefunden",
     "offlinePickerNoCache": "Noch keine Übungsliste gespeichert. Öffne die Übungsseite einmal online, um sie für offline zu cachen.",
@@ -549,7 +597,10 @@
     "formCreateSubmit": "Übung anlegen",
     "deleteTitle": "Übung löschen",
     "deleteDescription": "„{name}“ wirklich löschen? Das kann nicht rückgängig gemacht werden.",
-    "deleting": "Wird gelöscht…"
+    "deleting": "Wird gelöscht…",
+    "bestSet": "Bester Satz",
+    "noPrYet": "Noch kein Rekord",
+    "filterEquipment": "Gerät"
   },
   "bodyWeight": {
     "title": "Körpergewicht",

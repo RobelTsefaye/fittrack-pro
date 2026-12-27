@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, Bike, Footprints, Watch } from "lucide-react";
+import { Activity, Bike, Footprints } from "lucide-react";
 import { ROUTES } from "@/lib/constants";
 import { useI18n } from "@/lib/i18n-provider";
+import { splitTone, toneVars } from "@/lib/split-hue";
 import { cn } from "@/lib/utils";
 import type { CardioActivityType } from "@/lib/native/cardio-connectivity";
 
@@ -61,47 +62,37 @@ export function CardioAfterPicker({
   }
 
   return (
-    <section className={cn("space-y-3 rounded-2xl bg-primary/[0.07] p-3.5 ring-1 ring-primary/25", className)}>
-      <div className="flex items-start gap-2.5">
-        <Watch className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-        <div className="min-w-0">
-          <p className="text-sm font-semibold">{t("cardio.after.title")}</p>
-          <p className="text-xs text-muted-foreground">{t("cardio.after.subtitle")}</p>
-        </div>
+    <section className={cn("field space-y-4 !rounded-[28px] p-5", className)} style={toneVars(splitTone("cardio"))}>
+      <div>
+        <h3 className="section-title">{t("cardio.after.title")}</h3>
+        <p className="mt-1 text-sm font-medium">{t("cardio.after.subtitle")}</p>
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        {OPTIONS.map(({ type, Icon, labelKey }) => (
-          <button
-            key={type}
-            type="button"
-            disabled={busy != null}
-            onClick={() => void pick(type)}
-            className={cn(
-              "flex flex-col items-center gap-1.5 rounded-xl bg-background/60 px-2 py-3 text-center text-xs font-semibold ring-1 ring-white/10 transition active:scale-95 disabled:opacity-60",
-              busy === type && "bg-primary text-primary-foreground ring-primary"
-            )}
-          >
-            <Icon className="h-5 w-5" />
-            <span className="leading-tight">{t(labelKey)}</span>
-          </button>
-        ))}
-      </div>
-      <div className="flex items-center gap-1.5" role="group" aria-label={t("cardio.durationLabel")}>
-        <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-          {t("cardio.durationLabel")}
-        </span>
+      <div className="flex gap-1.5" role="group" aria-label={t("cardio.durationLabel")}>
         {DURATIONS.map((m) => (
           <button
             key={m ?? "free"}
             type="button"
             aria-pressed={minutes === m}
+            data-solid={minutes === m || undefined}
             onClick={() => setMinutes(m)}
-            className={cn(
-              "h-8 flex-1 rounded-lg text-xs font-semibold tabular-nums transition-colors",
-              minutes === m ? "bg-primary text-primary-foreground" : "bg-white/[0.06] text-muted-foreground"
-            )}
+            className="field-btn flex-1 !px-1"
           >
             {m == null ? t("cardio.durationFree") : t("cardio.durationMinutes", { minutes: m })}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-3 gap-1.5">
+        {OPTIONS.map(({ type, Icon, labelKey }) => (
+          <button
+            key={type}
+            type="button"
+            disabled={busy != null}
+            data-solid={busy === type || undefined}
+            onClick={() => void pick(type)}
+            className="field-btn !h-24 flex-col !rounded-[20px] !px-1 !text-sm"
+          >
+            <Icon className="h-7 w-7" />
+            {t(labelKey)}
           </button>
         ))}
       </div>

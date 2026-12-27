@@ -3,16 +3,17 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "@/components/app-link";
 import { useSearchParams } from "next/navigation";
-import { Dumbbell, Plus, TrendingUp } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { ChevronDown, Plus, Search, TrendingUp } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { muscleTone, toneVars } from "@/lib/split-hue";
 import { ExerciseCard, type ExerciseData } from "./exercise-card";
 import { ExerciseFormDialog } from "./exercise-form-dialog";
 import { ExerciseDeleteDialog } from "./exercise-delete-dialog";
 import { useI18n } from "@/lib/i18n-provider";
-import { ROUTES } from "@/lib/constants";
+import { EQUIPMENT_TYPES, MUSCLE_GROUPS, ROUTES } from "@/lib/constants";
 import { saveExerciseCatalog, loadExerciseCatalog } from "@/lib/offline/workout-offline-store";
-import { muscleGroupLabel } from "@/lib/muscle-group-label";
+import { equipmentLabel, muscleGroupLabel } from "@/lib/muscle-group-label";
 
 export function ExerciseList({
   initialExercises,
@@ -103,101 +104,117 @@ export function ExerciseList({
     return acc;
   }, {});
 
+  // Shallow URL update — the list filters via client fetch, so a server
+  // round-trip per keystroke/filter click is wasted work. replaceState for
+  // typing (no history spam), pushState for discrete filter choices.
+  function setParam(key: string, value: string | null, replace = false) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value) params.set(key, value);
+    else params.delete(key);
+    const url = params.size ? `/exercises?${params}` : "/exercises";
+    if (replace) window.history.replaceState(null, "", url);
+    else window.history.pushState(null, "", url);
+  }
+  const muscle = searchParams.get("muscleGroup");
+  const equipment = searchParams.get("equipment");
+
   return (
-    <>
-      {/* ── Page header ─────────────────────────────── */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="page-title">{t("exercises.title")}</h1>
-          <p className="mt-0.5 text-sm text-[var(--sys-label2)]">
-            {t("exercises.countInLibrary", { count: exercises.length })}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
+    <div>
+      <header className="flex items-end justify-between gap-4">
+        <h1 className="page-title">{t("exercises.title")}</h1>
+        <div className="flex shrink-0 gap-2">
           <Link
             href={ROUTES.exercisesUsage}
-            className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:opacity-80"
+            className={buttonVariants({ size: "icon-lg", variant: "outline" })}
+            aria-label={t("exercises.usageLink")}
+            title={t("exercises.usageLink")}
           >
-            <TrendingUp className="h-4 w-4" />
-            {t("exercises.usageLink")}
+            <TrendingUp />
           </Link>
-          <button
-            type="button"
-            onClick={() => setFormOpen(true)}
-            className={cn(buttonVariants({ size: "default" }), "shrink-0")}
-          >
-            <Plus className="h-4 w-4" />
-            {t("exercises.newExercise")}
-          </button>
+          <Button size="icon-lg" onClick={() => setFormOpen(true)} aria-label={t("exercises.newExercise")} title={t("exercises.newExercise")}>
+            <Plus />
+          </Button>
+        </div>
+      </header>
+
+      {/* Search and muscle groups stay in reach while the list scrolls (the offsets undo `.page-top`). */}
+      <div className="sticky top-[34px] z-10 -mx-4 mt-4 space-y-3 bg-background px-4 py-3 sm:-mx-6 sm:px-6 md:-mx-8 md:px-8 lg:top-[-20px] lg:mx-0 lg:px-0">
+        <div className="flex gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-ink2" />
+            <Input
+              type="search"
+              placeholder={t("exercises.searchPlaceholder")}
+              aria-label={t("exercises.searchPlaceholder")}
+              defaultValue={searchParams.get("search") ?? ""}
+              className="!rounded-full pl-12"
+              onChange={(e) => setParam("search", e.target.value, true)}
+            />
+          </div>
+          <div className="relative shrink-0">
+            <select
+              value={equipment ?? ""}
+              aria-label={t("exercises.filterEquipment")}
+              onChange={(e) => setParam("equipment", e.target.value || null)}
+              className="h-13 max-w-36 appearance-none truncate rounded-full border-2 border-transparent bg-[var(--sys-fill)] pr-10 pl-5 font-semibold outline-none focus-visible:border-foreground sm:max-w-none"
+            >
+              <option value="">{t("exercises.filterEquipment")}</option>
+              {EQUIPMENT_TYPES.map((eq) => (
+                <option key={eq} value={eq}>
+                  {equipmentLabel(t, eq)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 text-ink2" />
+          </div>
+        </div>
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-wrap lg:px-0">
+          {[null, ...MUSCLE_GROUPS].map((mg) => (
+            <button
+              key={mg ?? "all"}
+              type="button"
+              aria-pressed={muscle === mg}
+              onClick={() => setParam("muscleGroup", mg)}
+              className="chip"
+              style={mg ? toneVars(muscleTone(mg)) : undefined}
+              data-all={mg ? undefined : true}
+            >
+              {mg ? muscleGroupLabel(t, mg) : t("exercises.all")}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* ── Loading skeleton ─────────────────────────── */}
-      {loading && (
-        <div className="space-y-6">
-          {[...Array(3)].map((_, g) => (
-            <div key={g} className="space-y-2">
-              <div className="h-3 w-28 rounded-full bg-[var(--sys-fill2)] animate-pulse" />
-              <div className="ios-group animate-pulse">
-                {[...Array(3)].map((_, i) => (
-                  <div key={i} className="ios-row h-16">
-                    <div className="h-9 w-9 rounded-xl bg-[var(--sys-fill2)]" />
-                    <div className="flex-1 space-y-1.5">
-                      <div className="h-3.5 w-1/2 rounded-full bg-[var(--sys-fill2)]" />
-                      <div className="h-2.5 w-1/3 rounded-full bg-[var(--sys-fill2)]" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+      {loading ? (
+        <div className="mt-6 grid gap-3 lg:grid-cols-2" aria-hidden>
+          {[...Array(8)].map((_, i) => (
+            <div key={i} className="skeleton h-16" />
           ))}
         </div>
-      )}
-
-      {/* ── Empty state ──────────────────────────────── */}
-      {!loading && exercises.length === 0 && (
-        <div className="ios-group">
-          <div className="flex flex-col items-center gap-4 py-16 text-center px-6">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--sys-fill)]">
-              <Dumbbell className="h-7 w-7 text-[var(--sys-label2)]" />
-            </div>
-            <div>
-              <p className="font-semibold text-[0.9375rem]">{t("exercises.noExercises")}</p>
-              <p className="mt-1 text-sm text-[var(--sys-label2)]">{t("exercises.noExercisesHint")}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFormOpen(true)}
-              className={cn(buttonVariants(), "justify-center")}
-            >
-              <Plus className="h-4 w-4" />
-              {t("exercises.newExercise")}
-            </button>
-          </div>
+      ) : exercises.length === 0 ? (
+        <div className="mt-8 max-w-md space-y-5">
+          <h2 className="section-title">{t("exercises.noExercises")}</h2>
+          <p className="text-ink2">{t("exercises.noExercisesHint")}</p>
+          <Button size="lg" onClick={() => setFormOpen(true)}>
+            <Plus />
+            {t("exercises.newExercise")}
+          </Button>
         </div>
-      )}
-
-      {/* ── Grouped exercise list ────────────────────── */}
-      {!loading && exercises.length > 0 && (
-        <div className="space-y-6">
+      ) : (
+        <div className="mt-4 space-y-10">
           {Object.entries(grouped)
             .sort(([a], [b]) => muscleGroupLabel(t, a).localeCompare(muscleGroupLabel(t, b)))
             .map(([group, groupExercises]) => (
-              <section key={group} className="space-y-2">
-                <p className="ios-section-label">
-                  {muscleGroupLabel(t, group)}{" "}
-                  <span className="font-normal opacity-60">({groupExercises.length})</span>
-                </p>
-                <div className="ios-group">
+              <section key={group} className="tone" style={toneVars(muscleTone(group))}>
+                <h2 className="flex items-baseline gap-2.5 text-3xl font-extrabold tracking-tight text-tone-text [font-stretch:120%]">
+                  {muscleGroupLabel(t, group)}
+                  <span className="text-lg font-semibold text-ink3 [font-stretch:100%]">{groupExercises.length}</span>
+                </h2>
+                <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-x-12 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
                   {groupExercises.map((exercise) => (
-                    <ExerciseCard
-                      key={exercise.id}
-                      exercise={exercise}
-                      onEdit={handleEdit}
-                      onDelete={handleDelete}
-                    />
+                    <ExerciseCard key={exercise.id} exercise={exercise} onEdit={handleEdit} onDelete={handleDelete} />
                   ))}
-                </div>
+                </ul>
               </section>
             ))}
         </div>
@@ -215,6 +232,6 @@ export function ExerciseList({
         onClose={() => setDeletingExercise(null)}
         onSuccess={fetchExercises}
       />
-    </>
+    </div>
   );
 }

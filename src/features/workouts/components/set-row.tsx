@@ -1,9 +1,7 @@
 "use client";
 
 import { memo, useRef, useState } from "react";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Check, Minus, Plus, Trash2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n-provider";
 import { toast } from "sonner";
@@ -12,6 +10,7 @@ import type { WorkoutSetData } from "@/features/workouts/workout-types";
 import { hapticSetCompleted, hapticPersonalRecord } from "@/lib/native/haptics";
 import { celebratePersonalRecord } from "@/lib/pr-celebration";
 import { perSideSummary } from "@/features/tools/plate-math";
+import { LoadedSide } from "@/components/plate/loaded-side";
 
 function parseLocaleDecimal(raw: string): number | null {
   const t = raw.trim().replace(/\s/g, "").replace(",", ".");
@@ -41,7 +40,7 @@ interface SetRowProps {
   /** Shown under inputs (last session reference). */
   previousHint?: string | null;
   /** A conservative, user-applied next-set recommendation. */
-  progressionSuggestion?: { hint: string; weight: number; reps: number } | null;
+  progressionSuggestion?: { weight: number; reps: number } | null;
   /** Online: merge server set into parent state without full reload */
   onMergeSet?: (set: WorkoutSetData) => void;
   /** Online: remove set from parent state after DELETE */
@@ -221,9 +220,6 @@ export const SetRow = memo(function SetRow({
     }
   }
 
-  const inputClass =
-    "h-11 min-h-11 w-full min-w-0 text-center text-base sm:h-7 sm:min-h-0 sm:text-sm";
-
   const inputsLocked =
     disabled || (set.isCompleted && !unlockCompleted);
 
@@ -267,91 +263,219 @@ export const SetRow = memo(function SetRow({
       ...(prevSetValues.reps != null ? { reps: prevSetValues.reps } : {}),
     });
   }
-  const plates =
-    showToolbar && isBarbell ? perSideSummary(parseLocaleDecimal(weight) ?? 0, isLb ? "LB" : "KG") : null;
-  const chip =
-    "inline-flex h-9 min-w-0 items-center justify-center gap-0.5 rounded-xl bg-[var(--sys-fill)] text-[13px] font-semibold tabular-nums text-foreground transition-colors active:bg-primary/25";
   const numberFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+  const valuesOf = (w: number | null, r: number | null) =>
+    `${w != null ? numberFmt.format(w) : "–"} × ${r ?? "–"}`;
   const stepLabel = numberFmt.format(weightStep);
+  const title = set.isWarmup ? t("workouts.warmupSet") : t("workouts.setLabel", { n: set.setNumber });
 
-  return (
-    <div
-      className={cn(
-        "rounded-lg px-2 py-2 transition-colors sm:px-2 sm:py-1.5",
-        showToolbar && "ring-1 ring-primary/30",
-        set.isCompleted
-          ? "dark:bg-primary/8 dark:ring-1 dark:ring-primary/20 bg-green-500/10 ring-1 ring-green-500/20"
-          : "bg-muted/50"
-      )}
+  const weightInput = (className: string) => (
+    <input
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      aria-label={`${title}, ${weightUnitLabel}`}
+      placeholder={progressionSuggestion ? numberFmt.format(progressionSuggestion.weight) : "0"}
+      value={weight}
+      onChange={(e) => setWeight(e.target.value)}
+      onBlur={() => {
+        if (weight !== (set.weight?.toString() ?? "")) saveSet(false);
+      }}
+      className={className}
+      disabled={inputsLocked}
+    />
+  );
+  const repsInput = (className: string) => (
+    <input
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      aria-label={`${title}, ${t("workouts.reps")}`}
+      placeholder={progressionSuggestion ? String(progressionSuggestion.reps) : "0"}
+      value={reps}
+      onChange={(e) => setReps(e.target.value)}
+      onBlur={() => {
+        if (reps !== (set.reps?.toString() ?? "")) saveSet(false);
+      }}
+      className={className}
+      disabled={inputsLocked}
+    />
+  );
+  const deleteButton = (
+    <Button
+      type="button"
+      size="icon"
+      variant="ghost"
+      onClick={deleteSet}
+      className="text-ink3 hover:text-destructive"
+      aria-label={t("workouts.deleteSetAria", { n: set.setNumber })}
     >
-      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-        <span className="flex w-8 shrink-0 justify-center text-xs font-medium text-muted-foreground sm:w-6">
-          {set.isWarmup ? (
-            <Badge variant="outline" className="px-1 text-[10px]">
-              {t("workouts.warmupBadge")}
-            </Badge>
+      <Trash2 className="!size-4" />
+    </Button>
+  );
+
+  // The set you are standing in front of: large enough to read and hit between two sets.
+  if (showToolbar) {
+    const step = "flex h-12 flex-1 items-center justify-center gap-1 rounded-2xl bg-[var(--sys-fill)] text-[0.9375rem] font-semibold tabular-nums transition-colors active:bg-tone active:text-tone-ink";
+    const target = parseLocaleDecimal(weight) ?? 0;
+    const copyable = !!prevSetValues && (prevSetValues.weight != null || prevSetValues.reps != null);
+    // Offered only when it says something else than the set above.
+    const suggested =
+      !!progressionSuggestion &&
+      !(
+        copyable &&
+        prevSetValues?.weight === progressionSuggestion.weight &&
+        prevSetValues?.reps === progressionSuggestion.reps
+      );
+    const shortcut =
+      "min-h-12 min-w-0 flex-1 rounded-2xl bg-[var(--sys-fill)] px-3 py-1.5 text-left text-[0.9375rem] leading-tight font-bold transition-colors active:bg-tone active:text-tone-ink";
+    const perSide = isBarbell ? perSideSummary(target, isLb ? "LB" : "KG") : null;
+    return (
+      <div className="page-in rounded-[22px] bg-raised p-3 sm:p-4">
+        <div className="flex h-9 items-center justify-between gap-2">
+          <h4 className="text-lg font-bold tracking-tight">{title}</h4>
+          <span className="-mr-1 flex min-w-0 items-center gap-1">
+            {previousHint ? <span className="truncate text-sm text-ink2">{previousHint}</span> : null}
+            {deleteButton}
+          </span>
+        </div>
+
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:max-w-md">
+          <div>
+            <label className="block rounded-[20px] border-2 border-transparent bg-card pt-2 pb-2.5 transition-colors focus-within:border-foreground">
+              {weightInput("big-field")}
+              <span className="block text-center text-sm font-medium text-ink2">{weightUnitLabel}</span>
+            </label>
+            <div className="mt-2 flex gap-2">
+              <button type="button" className={step} onClick={() => bumpWeight(-weightStep)} aria-label={t("workouts.weightDown")}>
+                <Minus className="h-3.5 w-3.5" />
+                {stepLabel}
+              </button>
+              <button type="button" className={step} onClick={() => bumpWeight(weightStep)} aria-label={t("workouts.weightUp")}>
+                <Plus className="h-3.5 w-3.5" />
+                {stepLabel}
+              </button>
+            </div>
+          </div>
+          <div>
+            <label className="block rounded-[20px] border-2 border-transparent bg-card pt-2 pb-2.5 transition-colors focus-within:border-foreground">
+              {repsInput("big-field")}
+              <span className="block text-center text-sm font-medium text-ink2">{t("workouts.reps")}</span>
+            </label>
+            <div className="mt-2 flex gap-2">
+              <button type="button" className={step} onClick={() => bumpReps(-1)} aria-label={t("workouts.repsDown")}>
+                <Minus className="h-3.5 w-3.5" />1
+              </button>
+              <button type="button" className={step} onClick={() => bumpReps(1)} aria-label={t("workouts.repsUp")}>
+                <Plus className="h-3.5 w-3.5" />1
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {perSide ? (
+          <div className="mt-3 flex items-center gap-4">
+            <LoadedSide target={target} unit={isLb ? "LB" : "KG"} className="!h-12 w-32 shrink-0" />
+            <p className="text-sm text-ink2 tabular-nums">{t("workouts.platesPerSide", { plates: perSide })}</p>
+          </div>
+        ) : null}
+
+        {copyable || suggested ? (
+          <div className="mt-3 flex gap-2 sm:max-w-md">
+            {copyable && prevSetValues ? (
+              <button type="button" className={shortcut} onClick={copyPrevSet}>
+                <span className="block text-[0.8125rem] font-medium text-ink2">
+                  {t("workouts.sameAsSet", { n: prevSetValues.setNumber })}
+                </span>
+                {valuesOf(prevSetValues.weight, prevSetValues.reps)}
+              </button>
+            ) : null}
+            {suggested && progressionSuggestion ? (
+              <button type="button" className={shortcut} onClick={applyProgressionSuggestion}>
+                <span className="block text-[0.8125rem] font-medium text-ink2">{t("workouts.suggestion")}</span>
+                {valuesOf(progressionSuggestion.weight, progressionSuggestion.reps)}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="mt-3 flex items-center gap-1.5 sm:max-w-md">
+          <span className="w-9 shrink-0 text-sm font-semibold text-ink2" title={t("workouts.rpeHint")}>
+            {t("workouts.rpe")}
+          </span>
+          {RPE_VALUES.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={rpe === value}
+              aria-label={`${t("workouts.rpe")} ${value}`}
+              onClick={() => setRpe((current) => (current === value ? null : value))}
+              className="h-11 flex-1 rounded-2xl bg-[var(--sys-fill)] text-[0.9375rem] font-semibold tabular-nums text-ink2 transition-colors aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            >
+              {value}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => saveSet(true)}
+          disabled={!hasAnyValue}
+          aria-label={t("workouts.completeSetAria", { n: set.setNumber })}
+          className="mt-3 flex h-15 w-full items-center justify-center gap-2 rounded-full bg-tone text-lg font-bold tracking-tight text-tone-ink transition-[transform,background-color,color] duration-200 active:scale-[0.98] disabled:bg-[var(--sys-fill)] disabled:text-ink3"
+        >
+          <Check className="h-6 w-6" strokeWidth={2.8} />
+          {t("workouts.completeSet")}
+        </button>
+      </div>
+    );
+  }
+
+  // Every other set: one line that reads "80 kg × 8".
+  const field =
+    "h-11 min-w-0 rounded-2xl bg-[var(--sys-fill)] text-center text-base font-semibold tabular-nums outline-none focus:ring-2 focus:ring-foreground";
+  return (
+    <div className={cn("rounded-[18px]", set.isCompleted && !unlockCompleted && "set-done")}>
+      <div className="relative flex min-h-13 items-center gap-3">
+        <span
+          className={cn(
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[0.9375rem] font-bold tabular-nums",
+            set.isCompleted ? "bg-tone text-tone-ink" : "bg-[var(--sys-fill)] text-ink2",
+          )}
+          title={title}
+        >
+          {set.isCompleted ? (
+            <Check className="check-draw h-5 w-5" strokeWidth={3} aria-hidden />
+          ) : set.isWarmup ? (
+            t("workouts.warmupBadge")
           ) : (
             set.setNumber
           )}
         </span>
 
-        <div className="grid min-w-0 flex-1 grid-cols-2 items-start gap-2 sm:flex sm:max-w-none sm:flex-none sm:gap-2">
-          <div className="flex min-w-0 flex-col gap-1.5">
-          <Input
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder={weightUnitLabel}
-            value={weight}
-            onChange={(e) => setWeight(e.target.value)}
-            onBlur={() => {
-              if (weight !== (set.weight?.toString() ?? "")) saveSet(false);
-            }}
-            className={cn(inputClass, "sm:w-20")}
-            disabled={inputsLocked}
-          />
-          {showToolbar ? (
-            <div className="grid grid-cols-2 gap-1.5">
-              <button type="button" className={chip} onClick={() => bumpWeight(-weightStep)} aria-label={t("workouts.weightDown")}>
-                <Minus className="h-3.5 w-3.5" />
-                {stepLabel}
-              </button>
-              <button type="button" className={chip} onClick={() => bumpWeight(weightStep)} aria-label={t("workouts.weightUp")}>
-                <Plus className="h-3.5 w-3.5" />
-                {stepLabel}
-              </button>
-            </div>
-          ) : null}
+        {inputsLocked ? (
+          <p className="min-w-0 flex-1 text-[1.0625rem] tabular-nums">
+            {weight || reps ? (
+              <>
+                <span className="font-bold">{weight ? numberFmt.format(Number(weight.replace(",", "."))) : "–"}</span>
+                <span className="text-ink2"> {weightUnitLabel} × </span>
+                <span className="font-bold">{reps || "–"}</span>
+              </>
+            ) : (
+              <span className="text-ink3">{t("workouts.openSet")}</span>
+            )}
+            {set.isWarmup ? <span className="ml-2 text-sm text-ink3">{title}</span> : null}
+          </p>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {weightInput(cn(field, "w-20 flex-1 sm:flex-none"))}
+            <span className="text-sm text-ink2">{weightUnitLabel} ×</span>
+            {repsInput(cn(field, "w-16 flex-1 sm:flex-none"))}
           </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-          <Input
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder={t("workouts.repsPlaceholder")}
-            value={reps}
-            onChange={(e) => setReps(e.target.value)}
-            onBlur={() => {
-              if (reps !== (set.reps?.toString() ?? "")) saveSet(false);
-            }}
-            className={cn(inputClass, "sm:w-20")}
-            disabled={inputsLocked}
-          />
-          {showToolbar ? (
-            <div className="grid grid-cols-2 gap-1.5">
-              <button type="button" className={chip} onClick={() => bumpReps(-1)} aria-label={t("workouts.repsDown")}>
-                <Minus className="h-3.5 w-3.5" />1
-              </button>
-              <button type="button" className={chip} onClick={() => bumpReps(1)} aria-label={t("workouts.repsUp")}>
-                <Plus className="h-3.5 w-3.5" />1
-              </button>
-            </div>
-          ) : null}
-          </div>
-        </div>
+        )}
 
         {!set.isCompleted && !disabled ? (
-          <div className="ml-auto flex shrink-0 items-center gap-1 sm:ml-0">
+          <div className="flex shrink-0 items-center">
             <Button
               type="button"
               size="icon"
@@ -359,78 +483,27 @@ export const SetRow = memo(function SetRow({
               onClick={() => saveSet(true)}
               disabled={!hasAnyValue}
               aria-label={t("workouts.completeSetAria", { n: set.setNumber })}
-              className="h-11 w-11 sm:h-7 sm:w-7 text-primary hover:bg-primary/10"
             >
-              <Check className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <Check />
             </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              onClick={deleteSet}
-              className="h-11 w-11 text-muted-foreground hover:text-destructive sm:h-7 sm:w-7"
-              aria-label={t("workouts.deleteSetAria", { n: set.setNumber })}
-            >
-              <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-            </Button>
+            {deleteButton}
           </div>
-        ) : (
-          <Check className="ml-auto h-5 w-5 shrink-0 text-primary sm:ml-0 sm:h-4 sm:w-4" />
-        )}
+        ) : set.rpe != null ? (
+          <span className="shrink-0 pr-1 text-sm text-ink2 tabular-nums">
+            {t("workouts.rpe")} {set.rpe}
+          </span>
+        ) : null}
       </div>
-      {showToolbar ? (
-        <div className="mt-2 space-y-2 pl-8 sm:pl-6">
-          {prevSetValues && (prevSetValues.weight != null || prevSetValues.reps != null) ? (
-              <button
-                type="button"
-                className="h-9 rounded-full bg-primary/10 px-3 text-[13px] font-medium text-primary transition-colors active:bg-primary/25"
-                onClick={copyPrevSet}
-              >
-                {t("workouts.sameAsSet", {
-                  n: prevSetValues.setNumber,
-                  weight: prevSetValues.weight != null ? numberFmt.format(prevSetValues.weight) : "–",
-                  reps: prevSetValues.reps ?? "–",
-                })}
-              </button>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground" title={t("workouts.rpeHint")}>
-              {t("workouts.rpe")}
-            </span>
-            {RPE_VALUES.map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={rpe === value}
-                onClick={() => setRpe((current) => (current === value ? null : value))}
-                className={cn(
-                  "h-8 w-8 rounded-full text-[12px] font-semibold tabular-nums transition-colors",
-                  rpe === value ? "bg-primary text-primary-foreground" : "bg-[var(--sys-fill)] text-muted-foreground"
-                )}
-              >
-                {value}
-              </button>
-            ))}
-          </div>
-          {plates ? (
-            <p className="text-[12px] text-muted-foreground">{t("workouts.platesPerSide", { plates })}</p>
-          ) : null}
-        </div>
-      ) : null}
-      {previousHint || progressionSuggestion ? (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-8 sm:pl-6">
-          {previousHint ? (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
-              {previousHint}
-            </span>
-          ) : null}
+      {previousHint || (progressionSuggestion && !set.isCompleted && !disabled) ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 pr-2 pb-1 pl-12 text-sm">
+          {previousHint ? <span className="text-ink2">{previousHint}</span> : null}
           {progressionSuggestion && !set.isCompleted && !disabled ? (
             <button
               type="button"
               onClick={applyProgressionSuggestion}
-              className="rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary transition-colors hover:bg-primary/20"
+              className="min-h-9 font-semibold text-tone-text"
             >
-              {progressionSuggestion.hint}
+              {t("workouts.useSuggestion", { values: valuesOf(progressionSuggestion.weight, progressionSuggestion.reps) })}
             </button>
           ) : null}
         </div>
@@ -446,7 +519,6 @@ export const SetRow = memo(function SetRow({
   prev.set.isWarmup === next.set.isWarmup &&
   prev.disabled === next.disabled &&
   prev.previousHint === next.previousHint &&
-  prev.progressionSuggestion?.hint === next.progressionSuggestion?.hint &&
   prev.progressionSuggestion?.weight === next.progressionSuggestion?.weight &&
   prev.progressionSuggestion?.reps === next.progressionSuggestion?.reps &&
   prev.unlockCompleted === next.unlockCompleted &&

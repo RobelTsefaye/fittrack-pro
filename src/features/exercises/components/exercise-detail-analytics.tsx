@@ -1,25 +1,13 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "@/components/app-link";
-import { Trophy } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n-provider";
 import { workoutHref } from "@/lib/workout-href";
+import { splitTone } from "@/lib/split-hue";
+import { Plate } from "@/components/plate/plate";
+import { VolumeBars } from "./exercise-charts";
 import { OneRMCalculator } from "./one-rm-calculator";
-import type { ProgressPoint, VolumePoint } from "@/features/exercises/progress-types";
-
-const ExerciseProgressChart = dynamic(
-  () => import("./exercise-progress-chart").then((m) => m.ExerciseProgressChart),
-  { ssr: false, loading: () => <div className="h-[220px] animate-pulse rounded bg-muted/40" /> }
-);
-
-const ExerciseVolumeChart = dynamic(
-  () => import("./exercise-volume-chart").then((m) => m.ExerciseVolumeChart),
-  { ssr: false, loading: () => <div className="h-[180px] animate-pulse rounded bg-muted/40" /> }
-);
+import type { VolumePoint } from "@/features/exercises/progress-types";
 
 export type AnalyticsHistoryRow = {
   setId: string;
@@ -42,7 +30,6 @@ export type AnalyticsBestPr = {
 interface ExerciseDetailAnalyticsProps {
   weightUnit: "KG" | "LB";
   bestPr: AnalyticsBestPr | null;
-  progressBySession: ProgressPoint[];
   volumeBySession: VolumePoint[];
   history: AnalyticsHistoryRow[];
 }
@@ -50,133 +37,81 @@ interface ExerciseDetailAnalyticsProps {
 export function ExerciseDetailAnalytics({
   weightUnit,
   bestPr,
-  progressBySession,
   volumeBySession,
   history,
 }: ExerciseDetailAnalyticsProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const unit = weightUnit === "LB" ? "lb" : "kg";
 
+  // One block per training, newest first, instead of repeating the date on every set.
+  const sessions: Array<{ id: string; name: string; date: Date; sets: AnalyticsHistoryRow[] }> = [];
+  for (const row of history) {
+    const last = sessions[sessions.length - 1];
+    if (last?.id === row.workoutId) last.sets.push(row);
+    else
+      sessions.push({
+        id: row.workoutId,
+        name: row.workoutName?.trim() || t("exercises.workoutFallback"),
+        date: new Date(row.completedAt),
+        sets: [row],
+      });
+  }
+
   return (
-    <>
-      {bestPr && bestPr.estimated1RM != null ? (
-        <Card className="border-primary/30 bg-primary/5">
-          <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-2">
-            <Trophy className="h-5 w-5 text-primary" />
-            <CardTitle className="text-base">{t("exercises.prTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm">
-            <p className="font-semibold">
-              {bestPr.weight} {unit} × {bestPr.reps}
-              <span className="text-muted-foreground font-normal">
-                {t("exercises.prEst1rm", {
-                  est: String(Math.round(bestPr.estimated1RM * 10) / 10),
-                  unit,
-                })}
-              </span>
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
-                new Date(bestPr.achievedAt)
-              )}
-            </p>
-          </CardContent>
-        </Card>
-      ) : null}
+    <div className="space-y-4">
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
+        <section className="rounded-[28px] bg-card p-5 sm:p-7">
+          <h2 className="section-title mb-5">{t("exercises.volumeTitle")}</h2>
+          <VolumeBars data={volumeBySession} unit={unit} />
+        </section>
+        <OneRMCalculator
+          key={bestPr ? `${bestPr.weight}x${bestPr.reps}` : "empty"}
+          initialWeight={bestPr?.weight ?? 0}
+          initialReps={bestPr?.reps ?? 5}
+          weightUnit={weightUnit}
+        />
+      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("exercises.trendTitle")}</CardTitle>
-          <p className="text-xs text-muted-foreground font-normal">
-            {t("exercises.trendHint")}
-          </p>
-        </CardHeader>
-        <CardContent>
-          <ExerciseProgressChart data={progressBySession} weightUnit={weightUnit} />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("exercises.volumeTitle")}</CardTitle>
-          <p className="text-xs text-muted-foreground font-normal">
-            {t("exercises.volumeHint")}
-          </p>
-        </CardHeader>
-        <CardContent>
-          <ExerciseVolumeChart data={volumeBySession} />
-        </CardContent>
-      </Card>
-
-      {/* 1RM Calculator */}
-      <OneRMCalculator
-        initialWeight={bestPr?.weight ?? 0}
-        initialReps={bestPr?.reps ?? 5}
-        weightUnit={weightUnit}
-      />
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("exercises.historyTitle")}</CardTitle>
-          <p className="text-xs text-muted-foreground font-normal">
-            {t("exercises.historyHint")}
-          </p>
-        </CardHeader>
-        <CardContent>
-          {history.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("exercises.noSetsYet")}</p>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b bg-muted/50 text-left text-xs font-medium text-muted-foreground">
-                    <th className="px-3 py-2">{t("exercises.tableDate")}</th>
-                    <th className="px-3 py-2">{t("exercises.tableWorkout")}</th>
-                    <th className="px-3 py-2 text-right">{unit}</th>
-                    <th className="px-3 py-2 text-right">{t("exercises.tableReps")}</th>
-                    <th className="px-3 py-2 text-right">{t("exercises.tableEst1rm")}</th>
-                    <th className="px-3 py-2 w-[100px]" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.map((row) => (
-                    <tr key={row.setId} className="border-b last:border-0">
-                      <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">
-                        {new Intl.DateTimeFormat(undefined, { dateStyle: "short" }).format(
-                          new Date(row.completedAt)
-                        )}
-                      </td>
-                      <td className="px-3 py-2 max-w-[140px] truncate">
-                        {row.workoutName?.trim() || t("exercises.workoutFallback")}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {row.weight > 0 ? row.weight : "—"}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">{row.reps}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {row.estimated1RM > 0
-                          ? Math.round(row.estimated1RM * 10) / 10
-                          : "—"}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Link
-                          href={workoutHref(row.workoutId)}
-                          className={cn(
-                            buttonVariants({ variant: "link", size: "sm" }),
-                            "h-auto px-0"
-                          )}
+      <section className="pt-6">
+        <h2 className="section-title">{t("exercises.historyTitle")}</h2>
+        {sessions.length === 0 ? (
+          <p className="mt-3 max-w-prose text-ink2">{t("exercises.noSetsYet")}</p>
+        ) : (
+          <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-12 xl:grid-cols-[repeat(2,minmax(0,1fr))]">
+            {sessions.map((s, i) => (
+              <li key={`${s.id}-${i}`}>
+                <Link href={workoutHref(s.id)} className="row !items-start">
+                  <Plate tone={splitTone(s.name)} label={s.date.getDate()} className="row-plate h-14 w-14" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="row-name truncate">{s.name}</span>
+                      <span className="shrink-0 text-sm text-ink2">
+                        {s.date.toLocaleDateString(locale === "de" ? "de-DE" : "en-US", { month: "short", year: "numeric" })}
+                      </span>
+                    </span>
+                    <span className="mt-1.5 flex flex-wrap gap-1.5">
+                      {s.sets.map((set) => (
+                        <span
+                          key={set.setId}
+                          className="rounded-full bg-[var(--sys-fill)] px-2.5 py-1 text-sm font-semibold"
+                          title={
+                            set.estimated1RM > 0
+                              ? `${t("exercises.tableEst1rm")}: ${Math.round(set.estimated1RM * 10) / 10} ${unit}`
+                              : undefined
+                          }
                         >
-                          {t("common.view")}
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </>
+                          {set.weight > 0 ? `${set.weight.toLocaleString(locale)} × ` : ""}
+                          {set.reps}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }

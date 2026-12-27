@@ -8,9 +8,9 @@ const buttonVariants = cva(
   [
     /* Base */
     "group/button inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap",
-    "text-sm font-medium select-none",
-    "rounded-xl border border-transparent bg-clip-padding",
-    /* Transitions — Apple-like snappy feel */
+    "text-sm font-semibold select-none",
+    "rounded-full border border-transparent bg-clip-padding",
+    /* Transitions — quick, never bouncy */
     "transition-[transform,background-color,border-color,color,opacity,box-shadow]",
     "duration-150 [transition-timing-function:var(--ease-out)]",
     /* Focus */
@@ -27,31 +27,31 @@ const buttonVariants = cva(
       variant: {
         /* Filled — primary CTA */
         default:
-          "bg-primary text-primary-foreground shadow-sm shadow-black/10 hover:opacity-90 active:opacity-80 dark:shadow-[0_0_22px_-8px_var(--primary)] dark:hover:opacity-100 dark:hover:shadow-[0_0_30px_-6px_var(--primary)]",
-        /* Tinted — secondary action (amber tint in dark) */
+          "bg-primary text-primary-foreground hover:bg-primary/88",
+        /* Neutral fill — secondary action */
         secondary:
-          "bg-primary/10 text-primary hover:bg-primary/15 dark:bg-primary/15 dark:text-primary dark:hover:bg-primary/20",
-        /* Outline */
+          "bg-[var(--sys-fill2)] text-foreground hover:bg-[var(--sys-fill)]",
+        /* Quiet fill (the name is kept for its many callers) */
         outline:
-          "border-border bg-card text-foreground shadow-sm shadow-black/5 hover:bg-muted/60 dark:bg-card dark:hover:bg-muted/30",
+          "bg-[var(--sys-fill)] text-foreground hover:bg-[var(--sys-fill2)]",
         /* Ghost — low emphasis */
         ghost:
-          "text-foreground/70 hover:bg-[var(--sys-fill)] hover:text-foreground dark:hover:bg-[var(--sys-fill)]",
+          "text-ink2 hover:bg-[var(--sys-fill)] hover:text-foreground",
         /* Destructive — red tinted */
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/15 dark:bg-destructive/15 dark:hover:bg-destructive/20",
+          "bg-destructive/12 text-destructive hover:bg-destructive/20",
         /* Link */
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        xs:      "h-6  gap-1   rounded-lg  px-2   text-xs   [&_svg:not([class*='size-'])]:size-3",
-        sm:      "h-8  gap-1.5 rounded-xl  px-3   text-sm",
-        default: "h-10 gap-1.5 rounded-xl  px-4   text-sm",
-        lg:      "h-11 gap-2   rounded-2xl px-5   text-[0.9375rem] font-semibold",
-        icon:    "size-9  rounded-xl",
-        "icon-xs":  "size-7  rounded-lg  [&_svg:not([class*='size-'])]:size-3.5",
-        "icon-sm":  "size-8  rounded-xl",
-        "icon-lg":  "size-11 rounded-2xl",
+        xs:      "h-7  gap-1   px-3   text-xs   [&_svg:not([class*='size-'])]:size-3",
+        sm:      "h-9  gap-1.5 px-4   text-sm",
+        default: "h-11 gap-2   px-5   text-[0.9375rem]",
+        lg:      "h-14 gap-2   px-7   text-[1.0625rem] font-bold [&_svg:not([class*='size-'])]:size-5",
+        icon:    "size-11 [&_svg:not([class*='size-'])]:size-5",
+        "icon-xs":  "size-8  [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-sm":  "size-9",
+        "icon-lg":  "size-14 [&_svg:not([class*='size-'])]:size-6",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

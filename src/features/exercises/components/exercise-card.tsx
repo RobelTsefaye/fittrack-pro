@@ -1,13 +1,11 @@
 "use client";
 
 import Link from "@/components/app-link";
-import { ChevronRight, Dumbbell, Pencil, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { exercisePath } from "@/lib/constants";
 import { useI18n } from "@/lib/i18n-provider";
-import { cn } from "@/lib/utils";
-import { equipmentLabel, muscleGroupLabel } from "@/lib/muscle-group-label";
+import { equipmentLabel } from "@/lib/muscle-group-label";
 
 export interface ExerciseData {
   id: string;
@@ -28,72 +26,35 @@ export function ExerciseCard({ exercise, onEdit, onDelete }: ExerciseCardProps) 
   const { t } = useI18n();
 
   return (
-    <div className="ios-row group w-full gap-3 hover:bg-[var(--nav-hover-bg)] transition-colors">
-      {/* Icon */}
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-        <Dumbbell className="h-4.5 w-4.5 text-primary h-[1.125rem] w-[1.125rem]" />
-      </div>
-
-      {/* Content — fills remaining space, navigates on click */}
-      <Link
-        href={exercisePath(exercise.id)}
-        className="min-w-0 flex-1 outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-      >
-        <div className="flex items-center gap-2">
-          <span className="truncate text-[0.9375rem] font-medium">{exercise.name}</span>
-          {exercise.isCustom && (
-            <Badge variant="outline" className="shrink-0 text-[0.6875rem]">
-              {t("exercises.custom")}
-            </Badge>
-          )}
-        </div>
-        <p className="mt-0.5 text-xs text-[var(--sys-label2)]">
-          {muscleGroupLabel(t, exercise.muscleGroup)}
-          <span className="mx-1 opacity-40">·</span>
+    <li className="row !gap-1 !py-0 group">
+      <Link href={exercisePath(exercise.id)} className="flex min-h-16 min-w-0 flex-1 flex-col justify-center rounded-2xl">
+        <span className="truncate text-[1.0625rem] leading-tight font-semibold tracking-tight">{exercise.name}</span>
+        <span className="mt-0.5 truncate text-sm text-ink2">
           {equipmentLabel(t, exercise.equipment)}
-        </p>
-        {exercise.notes && (
-          <p className="mt-0.5 truncate text-xs text-[var(--sys-label3)]">{exercise.notes}</p>
-        )}
+          {exercise.isCustom ? `, ${t("exercises.custom")}` : ""}
+          {exercise.notes ? `, ${exercise.notes}` : ""}
+        </span>
       </Link>
 
-      {/* Actions (custom exercises only) */}
+      {/* Custom exercises only. Always visible: a phone has no hover to reveal them. */}
       {exercise.isCustom && (
-        <div className={cn(
-          "flex shrink-0 items-center gap-0.5",
-          "opacity-0 group-hover:opacity-100 transition-opacity"
-        )}>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            type="button"
-            className="text-muted-foreground hover:text-foreground"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onEdit?.(exercise);
-            }}
-          >
-            <Pencil className="h-3.5 w-3.5" />
+        <>
+          <Button variant="ghost" size="icon" type="button" aria-label={t("exercises.editExercise")} onClick={() => onEdit?.(exercise)}>
+            <Pencil className="!size-4" />
           </Button>
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             type="button"
-            className="text-muted-foreground hover:text-destructive"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onDelete?.(exercise);
-            }}
+            className="hover:text-destructive"
+            aria-label={t("exercises.deleteTitle")}
+            onClick={() => onDelete?.(exercise)}
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="!size-4" />
           </Button>
-        </div>
+        </>
       )}
-
-      {/* Disclosure chevron */}
-      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--sys-label3)]" />
-    </div>
+      <ChevronRight className="h-5 w-5 shrink-0 text-ink3" />
+    </li>
   );
 }

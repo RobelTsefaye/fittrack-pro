@@ -3,7 +3,7 @@
 Intelligent fitness tracking app — portfolio project.
 
 ## Tech Stack
-Next.js 14 (App Router), TypeScript, Tailwind CSS, shadcn/ui, Prisma, PostgreSQL, NextAuth.js v5, Zod, Recharts
+Next.js 14 (App Router), TypeScript, Tailwind CSS, shadcn/ui, Prisma, PostgreSQL, NextAuth.js v5, Zod, three.js
 
 ## Commands
 - `npm run dev` — start dev server
@@ -38,6 +38,9 @@ The app schema is ahead of your database. After `DATABASE_URL` is set, run **`np
 - Feature-based folder organization
 - Type-safe end-to-end via Prisma generated types
 - Route groups: `(auth)` for public, `(app)` for protected routes
+
+## Design
+Iron and plates: neutral UI, colour only from the training (`--tone`, `src/lib/split-hue.ts`). See `project-docs/design.md`.
 
 ## Documentation
 All project docs in `project-docs/` — keep updated when making changes.

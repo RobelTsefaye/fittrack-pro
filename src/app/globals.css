@@ -7,9 +7,9 @@
 @theme inline {
   --color-background:              var(--background);
   --color-foreground:              var(--foreground);
-  --font-sans:                     var(--font-geist-sans);
-  --font-mono:                     var(--font-geist-mono);
-  --font-heading:                  var(--font-geist-sans);
+  --font-sans:                     var(--font-mona);
+  --font-mono:                     ui-monospace, "SF Mono", Menlo, monospace;
+  --font-heading:                  var(--font-mona);
   --color-sidebar-ring:            var(--sidebar-ring);
   --color-sidebar-border:          var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -23,7 +23,7 @@
   --color-chart-3:                 var(--chart-3);
   --color-chart-2:                 var(--chart-2);
   --color-chart-1:                 var(--chart-1);
-  --font-display:                  var(--font-barlow-condensed);
+  --font-display:                  var(--font-mona);
   --color-ring:                    var(--ring);
   --color-input:                   var(--input);
   --color-border:                  var(--border);
@@ -41,136 +41,128 @@
   --color-card-foreground:         var(--card-foreground);
   --color-card:                    var(--card);
 
-  --radius-sm:  calc(var(--radius) * 0.6);
-  --radius-md:  calc(var(--radius) * 0.8);
-  --radius-lg:  var(--radius);
-  --radius-xl:  calc(var(--radius) * 1.5);
-  --radius-2xl: calc(var(--radius) * 2);
-  --radius-3xl: calc(var(--radius) * 2.5);
-  --radius-4xl: calc(var(--radius) * 3);
+  --radius-sm:  8px;
+  --radius-md:  12px;
+  --radius-lg:  16px;
+  --radius-xl:  20px;
+  --radius-2xl: 24px;
+  --radius-3xl: 28px;
+  --radius-4xl: 36px;
+
+  --color-tone:      var(--tone);
+  --color-tone-ink:  var(--tone-ink);
+  --color-tone-text: var(--tone-text);
+  --color-ink2:      var(--sys-label2);
+  --color-ink3:      var(--sys-label3);
+  --color-raised:    var(--sys-bg3);
 }
 
-/* ─── Light mode ─────────────────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════════════
+ * Iron and plates
+ *
+ * The interface itself has no colour: iron grounds, white (or black) ink and
+ * controls. Colour only ever comes from a training, through `--tone`, the plate
+ * colour of its split (src/lib/split-hue.ts). Set it with `toneVars()` + `.tone`.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Light: the same gym with the lights on ─────────────────────────────── */
 :root {
-  --ease-out:    cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
-  /* Apple iOS/macOS system fills — layered light grays */
-  --sys-bg:          oklch(0.979 0 0);        /* systemBackground     #F2F2F7 */
-  --sys-bg2:         oklch(1 0 0);            /* secondaryBackground  #FFFFFF */
-  --sys-bg3:         oklch(0.961 0 0);        /* tertiaryBackground   #F2F2F7 */
-  --sys-grouped-bg:  oklch(0.963 0 0);        /* grouped background */
-  --sys-fill:        oklch(0 0 0 / 5%);       /* system fill */
-  --sys-fill2:       oklch(0 0 0 / 8%);       /* secondary fill */
-  --sys-separator:   oklch(0 0 0 / 12%);      /* separator */
-  --sys-label:       oklch(0.13 0 0);
-  --sys-label2:      oklch(0.48 0 0);         /* secondaryLabel */
-  --sys-label3:      oklch(0.60 0 0);         /* tertiaryLabel */
+  --sys-bg:          #eceef1;                 /* page */
+  --sys-bg2:         #ffffff;                 /* surface */
+  --sys-bg3:         #e9ebef;                 /* raised / wells inside a surface */
+  --sys-grouped-bg:  var(--sys-bg);
+  --sys-fill:        rgb(11 12 15 / 6%);
+  --sys-fill2:       rgb(11 12 15 / 11%);
+  --sys-separator:   rgb(11 12 15 / 10%);
+  --sys-label:       #0b0c0f;
+  --sys-label2:      #4d525b;
+  --sys-label3:      #636973;
 
-  --background:           var(--sys-grouped-bg);
+  --background:           var(--sys-bg);
   --foreground:           var(--sys-label);
   --card:                 var(--sys-bg2);
   --card-foreground:      var(--sys-label);
   --popover:              var(--sys-bg2);
   --popover-foreground:   var(--sys-label);
-  --primary:              oklch(0.205 0 0);
-  --primary-foreground:   oklch(0.985 0 0);
-  --secondary:            oklch(0.963 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted:                oklch(0.963 0 0);
-  --muted-foreground:     var(--sys-label2);
-  --accent:               oklch(0.963 0 0);
-  --accent-foreground:    oklch(0.205 0 0);
-  --destructive:          oklch(0.577 0.245 27.325);
-  --border:               var(--sys-separator);
-  --input:                var(--sys-separator);
-  --ring:                 oklch(0.52 0.13 46);
-
-  /* Charts */
-  --chart-1: oklch(0.55 0.16 46);
-  --chart-2: oklch(0.48 0.12 220);
-  --chart-3: oklch(0.63 0.12 46);
-  --chart-4: oklch(0.42 0.10 220);
-  --chart-5: oklch(0.35 0 0);
-
-  --radius: 0.75rem;   /* 12px — Apple uses 10-13px typically */
-
-  /* Sidebar */
-  --sidebar:                  oklch(0.972 0 0);
-  --sidebar-foreground:       var(--sys-label);
-  --sidebar-primary:          oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent:           oklch(0 0 0 / 6%);
-  --sidebar-accent-foreground: var(--sys-label);
-  --sidebar-border:           var(--sys-separator);
-  --sidebar-ring:             oklch(0.52 0.13 46);
-
-  --nav-active-bg:  oklch(0 0 0 / 7%);
-  --nav-active-fg:  var(--sys-label);
-  --nav-hover-bg:   oklch(0 0 0 / 4%);
-}
-
-/* ─── Dark mode ──────────────────────────────────────────────────────────── */
-.dark {
-  /* Surfaces — Volt dark palette */
-  --sys-bg:          oklch(0.077 0 0);           /* canvas   #070708 */
-  --sys-bg2:         oklch(0.116 0.003 270);     /* surface  #121214 */
-  --sys-bg3:         oklch(0.190 0.007 270);     /* raised   #26262B */
-  --sys-grouped-bg:  oklch(0.077 0 0);           /* page bg  #070708 */
-  --sys-fill:        oklch(1 0 0 / 8%);
-  --sys-fill2:       oklch(1 0 0 / 14%);         /* hairlineStrong */
-  --sys-separator:   oklch(1 0 0 / 8%);          /* hairline */
-  --sys-label:       oklch(0.963 0.005 270);     /* #F4F4F6 */
-  --sys-label2:      oklch(0.648 0.009 270);     /* #9A9AA2 */
-  --sys-label3:      oklch(0.600 0.009 270);     /* #83838C — readable in gym light */
-
-  --background:           var(--sys-grouped-bg);
-  --foreground:           var(--sys-label);
-  --card:                 var(--sys-bg2);
-  --card-foreground:      var(--sys-label);
-  --popover:              var(--sys-bg2);
-  --popover-foreground:   var(--sys-label);
-  /* PRIMARY = Volt #D4FF3A */
-  --primary:              oklch(0.937 0.267 131);
-  --primary-foreground:   oklch(0.100 0.035 131); /* #0A1300 */
+  --primary:              #0b0c0f;
+  --primary-foreground:   #ffffff;
   --secondary:            var(--sys-bg3);
   --secondary-foreground: var(--sys-label);
   --muted:                var(--sys-bg3);
   --muted-foreground:     var(--sys-label2);
   --accent:               var(--sys-bg3);
   --accent-foreground:    var(--sys-label);
-  --destructive:          oklch(0.704 0.191 22.216);
+  --destructive:          #c9210a;
   --border:               var(--sys-separator);
-  --input:                oklch(1 0 0 / 8%);
-  --ring:                 oklch(0.937 0.267 131);
+  --input:                var(--sys-separator);
+  --ring:                 #2462ff;
 
-  /* Charts — volt-adjacent greens */
-  --chart-1: oklch(0.937 0.267 131);
-  --chart-2: oklch(0.780 0.185 131);
-  --chart-3: oklch(0.620 0.130 131);
-  --chart-4: oklch(0.500 0.090 180);
-  --chart-5: oklch(0.350 0    0);
+  /* Default tone: steel. Trainings override it. */
+  --tone:      #c3c8d0;
+  --tone-ink:  #0b0c0f;
+  --tone-text: var(--sys-label);
+  --tone-mix:  black;
+  --tone-keep: 58%;
 
-  --sidebar:                  oklch(0.090 0.003 270);
-  --sidebar-foreground:       var(--sys-label);
-  --sidebar-primary:          oklch(0.937 0.267 131);
-  --sidebar-primary-foreground: oklch(0.100 0.035 131);
-  --sidebar-accent:           oklch(1 0 0 / 8%);
-  --sidebar-accent-foreground: var(--sys-label);
-  --sidebar-border:           var(--sys-separator);
-  --sidebar-ring:             oklch(0.937 0.267 131);
+  --chart-1: var(--tone);
+  --chart-2: #2462ff;
+  --chart-3: #ffc21a;
+  --chart-4: #ff4b2b;
+  --chart-5: #8d939c;
 
-  --nav-active-bg:  oklch(1 0 0 / 8%);
-  --nav-active-fg:  var(--sys-label);
-  --nav-hover-bg:   oklch(1 0 0 / 5%);
+  --radius: 1rem;
 
-  /* Futuristic layer — second neon accent + glass surfaces */
-  --neon-cyan:      oklch(0.86 0.15 200);
-  --glass-bg:       oklch(0.135 0.006 270 / 86%);
-  --glass-border:   oklch(1 0 0 / 9%);
-  --glass-highlight: oklch(1 0 0 / 7%);
+  --sidebar:                    var(--sys-bg);
+  --sidebar-foreground:         var(--sys-label);
+  --sidebar-primary:            var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent:             var(--sys-fill);
+  --sidebar-accent-foreground:  var(--sys-label);
+  --sidebar-border:             var(--sys-separator);
+  --sidebar-ring:               var(--ring);
+  --nav-hover-bg:               var(--sys-fill);
+
+  --bar-bg:     #ffffff;
+  --bar-shadow: 0 18px 40px -18px rgb(11 12 15 / 38%), 0 2px 8px -2px rgb(11 12 15 / 12%);
+  --steel-hi:   #f4f5f7;
+  --steel-lo:   #aab0ba;
+  color-scheme: light;
+}
+
+/* ─── Dark: the designed default ─────────────────────────────────────────── */
+.dark {
+  --sys-bg:          #0b0c0f;
+  --sys-bg2:         #15171b;
+  --sys-bg3:         #212429;
+  --sys-fill:        rgb(255 255 255 / 8%);
+  --sys-fill2:       rgb(255 255 255 / 14%);
+  --sys-separator:   rgb(255 255 255 / 9%);
+  --sys-label:       #f6f7f9;
+  --sys-label2:      #a9aeb8;
+  --sys-label3:      #8b919c;
+
+  --primary:              #f6f7f9;
+  --primary-foreground:   #0b0c0f;
+  --destructive:          #ff7a63;
+  --ring:                 #7ba2ff;
+  --tone-mix:  white;
+  --tone-keep: 66%;
+  --chart-2: #6d95ff;
+
+  --bar-bg:     #212429;
+  --bar-shadow: 0 20px 44px -16px rgb(0 0 0 / 80%);
+  --steel-hi:   #d9dde3;
+  --steel-lo:   #6c727c;
+  color-scheme: dark;
+}
+
+/* Put on every element that sets --tone: text in the plate colour, readable on the page. */
+.tone {
+  --tone-text: color-mix(in oklab, var(--tone) var(--tone-keep), var(--tone-mix));
 }
 
 /* ─── Base ───────────────────────────────────────────────────────────────── */
@@ -237,33 +229,47 @@ html, body {
   padding-left:  env(safe-area-inset-left,  0px);
   padding-right: env(safe-area-inset-right, 0px);
 }
-/* ─── Bottom tab bar height tokens ──────────────────────────────────────── */
+/* ─── Room for the floating bars ─────────────────────────────────────────── */
 :root {
-  --tab-bar-h: 76px; /* floating pill (58px) + top padding (10px) + breathing room */
+  --tab-bar-h: 64px;
+  /* The bar floats just above the home indicator. */
+  --tab-gap: max(12px, calc(env(safe-area-inset-bottom, 0px) - 10px));
+  --dock: calc(var(--tab-bar-h) + var(--tab-gap));
 }
-
-/* Extra bottom padding to clear the fixed tab bar */
-.tab-bar-safe {
-  padding-bottom: calc(var(--tab-bar-h) + max(0.75rem, env(safe-area-inset-bottom, 0px)));
-}
-
-/* Coach chat / any full-bleed page that must fill exactly the visible area */
-.fill-mobile-viewport {
-  /* full dvh minus: mobile top bar (3.5rem) + tab bar + safe areas */
-  height: calc(100dvh - 3.5rem - var(--tab-bar-h) - env(safe-area-inset-bottom, 0px));
-}
+/* What docks above it (a running training, the rest timer) makes every page that much longer. */
+.app-root { --docked: 0px; }
+.app-root:has(.now-bar) { --docked: 72px; }
+.app-root:has(.rest-bar) { --docked: 68px; }
+.app-root:has(.now-bar):has(.rest-bar) { --docked: 140px; }
+.tab-bar-safe { padding-bottom: calc(var(--dock) + var(--docked) + 16px); }
+/* Closes the page off behind the bars, from the middle of the topmost one down. */
+.dock-ground { position: fixed; inset: auto 0 0; z-index: 20; height: calc(var(--dock) + var(--docked) - 32px); background: var(--background); pointer-events: none; }
 @media (min-width: 1024px) {
-  /* desktop: no top bar and no tab bar (sidebar instead) */
-  .fill-mobile-viewport { height: calc(100dvh - 4rem); }
-  .tab-bar-safe { padding-bottom: 2.5rem; }
+  .tab-bar-safe { padding-bottom: 4rem; }
+  .app-root:has(.now-bar) .tab-bar-safe, .app-root:has(.rest-bar) .tab-bar-safe { padding-bottom: 8rem; }
 }
-
 .main-scroll {
   -webkit-overflow-scrolling: touch;
   contain: layout style;
   overscroll-behavior-y: contain;
 }
-/* ─── Press feedback (native-app feel) ───────────────────────────────────── */
+.page-top { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
+@media (min-width: 1024px) { .page-top { padding-top: 20px; } }
+
+/* ─── The parts the browser draws ────────────────────────────────────────── */
+::selection { background: var(--ring); color: #fff; }
+input, textarea { caret-color: var(--ring); }
+@media (hover: hover) {
+  * { scrollbar-width: thin; scrollbar-color: var(--sys-fill2) transparent; }
+}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+/* iPhone: text fields at 16 px, or Safari / the app's web view zooms in on focus. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.big-field):not(.title-field), select, textarea { font-size: 16px !important; }
+}
+input[type="number"].big-field { -moz-appearance: textfield; appearance: textfield; }
+
 @media (hover: none) {
   button:not(:disabled):active,
   [role="button"]:not([aria-disabled="true"]):active {
@@ -272,408 +278,463 @@ html, body {
   }
 }
 
-/* ─── Metric numerals ────────────────────────────────────────────────────── */
-.tabular-nums, [data-metric] {
-  font-variant-numeric: tabular-nums;
+/* ─── Type: one family, its width is the volume knob ─────────────────────── */
+.font-display, .display {
+  font-stretch: 125%;
+  letter-spacing: -0.03em;
+}
+/* Mona Sans' tabular figures come with a slashed zero and a footed 1, like a code
+   font. Its regular figures are even enough for the few places that line up. */
+.tabular-nums, [data-metric] { font-variant-numeric: normal; }
+
+.page-title {
+  font-size: clamp(2.25rem, 9.8vw, 4.25rem);
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+  text-wrap: balance;
+  hyphens: auto;
+  animation: press-out 620ms var(--ease-out) both;
+}
+.section-title {
+  font-size: 1.375rem;
+  font-weight: 750;
+  font-stretch: 115%;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+/* A split name, as large as its box allows. --len is set by <FitTitle>. */
+.fit-title {
+  container-type: inline-size;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.045em;
+  line-height: 0.92;
+}
+.fit-title > span {
+  display: block;
+  font-size: clamp(2rem, calc(100cqi / (var(--len) * 0.72)), var(--max));
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  padding-bottom: 0.08em;
+  animation: press-out 760ms var(--ease-out) both;
+}
+.fit-title-input > input.big-field {
+  height: auto; padding: 0 0 0.12em; text-align: left; line-height: 1.12; border-radius: 12px;
+  font-size: clamp(2rem, calc(100cqi / (var(--len) * 0.72)), var(--max));
+  font-weight: 800; font-stretch: 125%; letter-spacing: -0.045em;
+  animation: press-out 760ms var(--ease-out) both;
+}
+.fit-title-input > input.big-field::placeholder { color: currentColor; opacity: 0.45; }
+/* Names press outwards into their full width, like a bar leaving the chest. */
+@keyframes press-out {
+  from { font-stretch: 75%; opacity: 0; }
+  35%  { opacity: 1; }
+  to   { font-stretch: 125%; opacity: 1; }
 }
 
-/* Volt selection */
-::selection {
-  background: color-mix(in oklch, var(--primary) 30%, transparent);
+.plate-label {
+  font-family: var(--font-mona);
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  text-anchor: middle;
+  dominant-baseline: central;
 }
 
-/* ─── Sidebar glass ──────────────────────────────────────────────────────── */
-.sidebar-glass {
-  background-color: color-mix(in oklch, var(--sidebar) 92%, transparent);
-  /* Desktop: full glass; mobile: no expensive blur (tab bar handles glass) */
-  backdrop-filter: blur(20px) saturate(1.6);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-}
-@media (max-width: 1023px) {
-  .sidebar-glass {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background-color: var(--sidebar);
-  }
-}
-
-/* ─── iOS inset grouped list ────────────────────────────────────────────── */
-/* A section of list-rows inside a rounded container — Apple Settings style. */
+/* ─── Surfaces ───────────────────────────────────────────────────────────── */
+[data-glass] { background-color: var(--card); }
 .ios-group {
   overflow: hidden;
-  border-radius: var(--radius-xl);
+  border-radius: 24px;
   background-color: var(--card);
-  box-shadow: 0 1px 0 0 var(--sys-separator);
 }
-/* Dark mode: cards read as lit from above — hairline top highlight plus a
-   soft layered drop shadow for depth on the near-black canvas. */
-.dark .ios-group {
-  background-image: linear-gradient(
-    to bottom,
-    oklch(1 0 0 / 4.5%) 0,
-    transparent 2.25rem
-  );
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 7%),
-    0 8px 24px -12px oklch(0 0 0 / 55%),
-    0 1px 0 0 var(--sys-separator);
-}
-.ios-group > * + * {
-  border-top: 1px solid var(--sys-separator);
+.ios-group > * + * { position: relative; }
+.ios-group > * + *::before {
+  content: "";
+  position: absolute;
+  inset: 0 18px auto;
+  height: 1px;
+  background: var(--sys-separator);
 }
 .ios-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.6875rem 1rem;
-  min-height: 2.75rem;
-  transition: background-color 120ms var(--ease-out);
+  gap: 0.875rem;
+  padding: 0.875rem 1.125rem;
+  min-height: 3.75rem;
+  font-weight: 500;
+  transition: background-color 160ms var(--ease-out);
 }
-.ios-section-label {
-  padding: 0 1rem;
-  margin-bottom: 0.375rem;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--sys-label2);
-  user-select: none;
-}
+@media (hover: hover) { a.ios-row:hover, button.ios-row:hover { background-color: var(--sys-fill); } }
 .ios-section-footer {
-  padding: 0.375rem 1rem 0;
-  font-size: 0.75rem;
+  padding: 0 1.125rem;
+  font-size: 0.8125rem;
   color: var(--sys-label3);
   line-height: 1.5;
+  max-width: 65ch;
 }
 
-/* ─── Page large title ───────────────────────────────────────────────────── */
-.page-title {
-  font-size: 1.75rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-}
-
-/* ─── Stagger animation ──────────────────────────────────────────────────── */
-@keyframes fade-up {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.stagger-children > * {
-  opacity: 0;
-  animation: fade-up 240ms var(--ease-out) forwards;
-}
-/* Reduced delays on mobile to avoid perceived lag (max 80ms total) */
-.stagger-children > *:nth-child(1)   { animation-delay:  0ms; }
-.stagger-children > *:nth-child(2)   { animation-delay: 25ms; }
-.stagger-children > *:nth-child(3)   { animation-delay: 45ms; }
-.stagger-children > *:nth-child(4)   { animation-delay: 60ms; }
-.stagger-children > *:nth-child(5)   { animation-delay: 75ms; }
-.stagger-children > *:nth-child(n+6) { animation-delay: 80ms; }
-@media (min-width: 1024px) {
-  .stagger-children > *:nth-child(2)   { animation-delay:  50ms; }
-  .stagger-children > *:nth-child(3)   { animation-delay: 100ms; }
-  .stagger-children > *:nth-child(4)   { animation-delay: 150ms; }
-  .stagger-children > *:nth-child(5)   { animation-delay: 200ms; }
-  .stagger-children > *:nth-child(n+6) { animation-delay: 250ms; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .stagger-children > * { animation: fade-in-only 180ms ease forwards; }
-  @keyframes fade-in-only { from { opacity: 0; } to { opacity: 1; } }
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
- * Futuristic layer (dark mode). Purely visual; every rule degrades to the
- * plain dark theme where a feature (backdrop-filter, mask) is unsupported.
- * ═══════════════════════════════════════════════════════════════════════════ */
-
-/* Fixed backdrop behind the app: drifting volt/cyan aurora + a faint tech grid
-   that fades out towards the bottom. */
-.app-aurora {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-.dark .app-aurora::before {
-  content: "";
-  position: absolute;
-  inset: -20% -10% auto;
-  height: 70vh;
-  background:
-    radial-gradient(40% 55% at 22% 30%, oklch(0.937 0.267 131 / 11%), transparent 70%),
-    radial-gradient(35% 50% at 80% 20%, oklch(0.86 0.15 200 / 9%), transparent 70%);
-  filter: blur(40px);
-  animation: aurora-drift 22s var(--ease-in-out) infinite alternate;
-}
-.dark .app-aurora::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(oklch(1 0 0 / 3.5%) 1px, transparent 1px),
-    linear-gradient(90deg, oklch(1 0 0 / 3.5%) 1px, transparent 1px);
-  background-size: 44px 44px;
-  -webkit-mask-image: radial-gradient(120% 70% at 50% 0%, #000 0%, transparent 75%);
-  mask-image: radial-gradient(120% 70% at 50% 0%, #000 0%, transparent 75%);
-}
-@keyframes aurora-drift {
-  from { transform: translate3d(-3%, 0, 0) scale(1); }
-  to   { transform: translate3d(4%, 3%, 0) scale(1.08); }
-}
-
-/* Glass surfaces: shared look for cards, grouped lists and legacy inline
-   "#121214" panels (now tagged data-glass). Blur only where it is cheap. */
-.dark [data-glass],
-.dark .ios-group,
-.dark [data-slot="card"] {
-  background-color: var(--glass-bg);
-  background-image: linear-gradient(180deg, oklch(1 0 0 / 4%) 0%, transparent 2.5rem);
-  border: 1px solid var(--glass-border) !important;
-  box-shadow:
-    inset 0 1px 0 0 var(--glass-highlight),
-    0 12px 32px -18px oklch(0 0 0 / 80%);
-}
-@media (min-width: 768px) {
-  .dark [data-glass],
-  .dark .ios-group,
-  .dark [data-slot="card"] {
-    --glass-bg: oklch(0.135 0.006 270 / 72%);
-    backdrop-filter: blur(16px) saturate(1.4);
-    -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  }
-}
-/* Interactive glass lights up on hover (pointer devices only). */
-@media (hover: hover) {
-  .dark a[data-glass], .dark button[data-glass], .dark [role="button"][data-glass],
-  .dark a.ios-group, .dark [data-slot="card"]:has(> a) {
-    transition: border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out), transform 200ms var(--ease-out);
-  }
-  .dark a[data-glass]:hover, .dark button[data-glass]:hover, .dark [role="button"][data-glass]:hover,
-  .dark a.ios-group:hover {
-    border-color: oklch(0.937 0.267 131 / 35%) !important;
-    box-shadow:
-      inset 0 1px 0 0 var(--glass-highlight),
-      0 0 0 1px oklch(0.937 0.267 131 / 10%),
-      0 0 32px -8px oklch(0.937 0.267 131 / 30%);
-    transform: translateY(-1px);
-  }
-}
-
-/* Neon accent text and a gradient headline helper. */
-.neon-text {
-  color: var(--primary);
-  text-shadow: 0 0 18px color-mix(in oklch, var(--primary) 45%, transparent);
-}
-.dark .text-gradient {
-  background: linear-gradient(100deg, var(--sys-label) 30%, var(--primary) 75%, var(--neon-cyan));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* Scan-light sweep for progress fills (add .progress-sheen to the bar). */
-.progress-sheen {
+/* A full field in the plate colour: today, a session, a plan day. */
+.field {
   position: relative;
-  overflow: hidden;
-}
-.progress-sheen::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 20%, oklch(1 0 0 / 45%) 50%, transparent 80%);
-  transform: translateX(-100%);
-  animation: sheen 2.4s var(--ease-in-out) infinite;
-}
-@keyframes sheen {
-  to { transform: translateX(100%); }
-}
-
-/* Breathing glow for the primary call to action. */
-.cta-glow {
-  animation: cta-breathe 3.2s ease-in-out infinite;
-}
-@keyframes cta-breathe {
-  0%, 100% { box-shadow: 0 0 18px -6px color-mix(in oklch, var(--primary) 70%, transparent); }
-  50%      { box-shadow: 0 0 34px -4px color-mix(in oklch, var(--primary) 85%, transparent); }
-}
-
-/* Tab bar pill: glass + hairline neon edge on top. */
-.dark .tab-pill {
-  background: oklch(0.15 0.006 270 / 78%) !important;
-  border-color: oklch(1 0 0 / 10%) !important;
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 8%),
-    0 -1px 0 0 oklch(0.937 0.267 131 / 12%),
-    0 18px 40px -16px oklch(0 0 0 / 90%);
-  backdrop-filter: blur(18px) saturate(1.5);
-  -webkit-backdrop-filter: blur(18px) saturate(1.5);
-}
-
-/* Sidebar on desktop: glass over the aurora with a neon edge. */
-.dark .sidebar-glass {
-  background-color: oklch(0.09 0.004 270 / 70%);
-  box-shadow: inset -1px 0 0 0 oklch(0.937 0.267 131 / 8%);
-}
-
-/* Inputs: subtle neon focus ring. */
-.dark input:focus-visible, .dark textarea:focus-visible {
-  box-shadow: 0 0 0 1px oklch(0.937 0.267 131 / 55%), 0 0 18px -6px oklch(0.937 0.267 131 / 60%);
-}
-
-/* Light-mode fallback for panels that used to hardcode a dark background. */
-[data-glass] {
-  background-color: var(--card);
-  border: 1px solid var(--border);
-}
-
-/* Hero card: slowly rotating neon edge (conic gradient behind a 1px inset)
-   plus a scanline grid inside. */
-@property --hero-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-.dark .hero-card {
   isolation: isolate;
-  border-color: transparent !important;
-}
-.dark .hero-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  border-radius: inherit;
-  padding: 1px;
-  background: conic-gradient(
-    from var(--hero-angle),
-    oklch(0.937 0.267 131 / 70%),
-    oklch(0.86 0.15 200 / 45%) 25%,
-    oklch(1 0 0 / 6%) 45%,
-    oklch(1 0 0 / 6%) 75%,
-    oklch(0.937 0.267 131 / 70%)
-  );
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: hero-spin 8s linear infinite;
-}
-.dark .hero-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background-image: repeating-linear-gradient(0deg, oklch(1 0 0 / 2.5%) 0 1px, transparent 1px 4px);
-  -webkit-mask-image: linear-gradient(110deg, transparent 35%, #000 100%);
-  mask-image: linear-gradient(110deg, transparent 35%, #000 100%);
-  pointer-events: none;
-}
-@keyframes hero-spin {
-  to { --hero-angle: 360deg; }
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
- * Motion (as in Nexus): short, eased out, no bounce. Pages rise in, the active
- * tab's marker glides, rows give way under the finger.
- * ═══════════════════════════════════════════════════════════════════════════ */
-@keyframes page-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: none; }
-}
-.page-in { animation: page-in 280ms var(--ease-out) both; }
-
-.workout-row {
-  transition: background-color 120ms var(--ease-out), transform 160ms var(--ease-out);
-}
-.workout-row:active { background: rgba(255, 255, 255, 0.04); transform: scale(0.985); }
-@media (hover: hover) { .workout-row:hover { background: rgba(255, 255, 255, 0.025); } }
-
-/* Glass cards and grouped rows press in a little. */
-.ios-group > a, .ios-group > button, a[data-glass], button[data-glass] {
-  transition: transform 160ms var(--ease-out), background-color 120ms var(--ease-out);
-}
-.ios-group > a:active, .ios-group > button:active, a[data-glass]:active, button[data-glass]:active { transform: scale(0.985); }
-
-/* ── This week (workouts) ── */
-.week-hero {
-  position: relative;
   overflow: hidden;
-  border-radius: 20px;
-  padding: 18px 18px 16px;
-  animation: page-in 320ms var(--ease-out) both;
+  border-radius: 32px;
+  background: var(--tone);
+  color: var(--tone-ink);
 }
-.week-hero::before {
-  content: "";
-  position: absolute;
-  inset: -40% -20% auto auto;
-  width: 70%;
-  height: 140%;
-  background: radial-gradient(closest-side, rgba(212, 255, 58, 0.16), transparent);
+/* Controls on a field: solid ink, or ink at low strength. */
+.field-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 44px; padding: 0 18px; border-radius: 999px; white-space: nowrap;
+  font-size: 15px; font-weight: 650;
+  background: color-mix(in srgb, var(--tone-ink) 13%, transparent);
+  color: var(--tone-ink);
+  transition: transform 180ms var(--ease-out), background-color 180ms var(--ease-out), opacity 180ms;
+}
+.field-btn[data-solid] { background: #0b0c0f; color: #fff; }
+.field-btn[data-icon] { width: 44px; padding: 0; }
+.field-btn:active { transform: scale(0.96); }
+.field-btn:disabled { opacity: 0.55; pointer-events: none; }
+@media (hover: hover) {
+  .field-btn:hover { background: color-mix(in srgb, var(--tone-ink) 20%, transparent); }
+  .field-btn[data-solid]:hover { background: #23262c; }
+}
+.field :focus-visible, .field-btn:focus-visible { outline: 3px solid var(--tone-ink); outline-offset: 3px; }
+
+/* ─── Today: the opening screen ──────────────────────────────────────────── */
+.today {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* What is left once the week below it has its place above the tab bar. */
+  height: clamp(380px, calc(100dvh - var(--dock) - env(safe-area-inset-top, 0px) - 218px), 700px);
+  padding: 20px 16px 16px;
+}
+.today .barbell-scene { grid-row: 2; min-height: 0; margin-inline: -16px; }
+.today-foot { grid-row: 3; display: flex; align-items: center; gap: 10px; }
+.today-foot .field-btn { height: 60px; font-size: 17px; }
+.today-foot .field-btn[data-main] { flex: 1; }
+.today-foot .field-btn[data-icon] { width: 60px; }
+@media (min-width: 768px) {
+  .today { height: clamp(440px, 60dvh, 600px); padding: 36px 40px; }
+  .today .fit-title { max-width: 56%; }
+  .today .barbell-scene { position: absolute; z-index: -1; margin: 0; inset: 0 0 0 34%; mask-image: linear-gradient(90deg, transparent, #000 9%); }
+  .today-foot { justify-self: start; }
+  .today-foot .field-btn[data-main] { min-width: 220px; }
+}
+
+.barbell-scene { opacity: 0; transition: opacity 420ms var(--ease-out); }
+.barbell-scene[data-ready] { opacity: 1; }
+.barbell-scene canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.barbell-scene canvas:active { cursor: grabbing; }
+
+/* ─── The week, plate by plate ───────────────────────────────────────────── */
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.week > * { display: grid; justify-items: center; gap: 8px; font-size: 13px; font-weight: 550; color: var(--sys-label3); }
+.week svg { width: 100%; max-width: 56px; height: auto; color: var(--sys-label); }
+.week [data-today] { color: var(--sys-label); font-weight: 700; }
+.week [data-done] svg { animation: plate-on 520ms var(--ease-out) both; animation-delay: calc(var(--i) * 55ms); }
+@keyframes plate-on {
+  from { transform: translateX(26px) rotate(110deg); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+.week-line {
+  font-size: clamp(1.25rem, 5.4vw, 2.25rem);
+  font-weight: 700;
+  font-stretch: 112%;
+  letter-spacing: -0.035em;
+  line-height: 1.14;
+  color: var(--sys-label3);
+  text-wrap: pretty;
+}
+.week-line b { font-weight: 750; color: var(--sys-label); }
+
+/* ─── Rows that lead somewhere ───────────────────────────────────────────── */
+.row {
+  position: relative;
+  display: flex; align-items: center; gap: 16px;
+  width: calc(100% + 24px); margin-inline: -12px; padding: 12px;
+  border-radius: 24px; text-align: left;
+  transition: background-color 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+.row .row-plate { transition: transform 620ms var(--ease-out); }
+@media (hover: hover) {
+  .row:hover { background: var(--card); }
+  .row:hover .row-plate { transform: rotate(120deg); }
+  .row:hover .row-plate .plate-label { opacity: 1; }
+}
+.row:active { background: var(--card); transform: scale(0.985); }
+.row:active .row-plate { transform: rotate(60deg); }
+.row-name { font-size: 1.1875rem; font-weight: 700; font-stretch: 112%; letter-spacing: -0.025em; line-height: 1.2; }
+
+/* ─── Barbell from the side ──────────────────────────────────────────────── */
+.barbell-side { position: relative; display: flex; align-items: center; height: 72px; }
+.barbell-shaft, .barbell-sleeve, .barbell-collar, .barbell-clip {
+  flex: none;
+  background: linear-gradient(var(--steel-lo), var(--steel-hi) 34%, var(--steel-lo));
+}
+/* On a colour field the bar is flat ink and the plates are outlines that fill up. */
+.field :is(.barbell-shaft, .barbell-sleeve, .barbell-collar, .barbell-clip) { background: var(--tone-ink); }
+.field .barbell-stack { flex: 0 1 auto; max-width: 76%; gap: 5px; padding-inline: 5px; }
+.field .barbell-plate { width: 44px !important; flex: 0 1 auto; border-radius: 9px; }
+.field .barbell-plate::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2.5px var(--tone-ink); }
+.barbell-shaft { width: 26px; height: 8px; border-radius: 99px 0 0 99px; }
+.barbell-collar { width: 7px; height: 30%; min-height: 18px; border-radius: 3px; }
+.barbell-stack { display: flex; align-items: center; gap: 3px; height: 100%; padding-left: 3px; min-width: 0; }
+.barbell-sleeve { flex: 1; min-width: 14px; height: 14px; border-radius: 0 5px 5px 0; }
+.barbell-clip { width: 8px; height: 24px; border-radius: 3px; }
+.barbell-plate {
+  position: relative; flex: 0 1 auto; min-width: 5px; overflow: hidden; border-radius: 5px;
+  background: color-mix(in srgb, var(--plate) 24%, var(--sys-bg3));
+  animation: rack 560ms var(--ease-out) both; animation-delay: calc(80ms + var(--i) * 60ms);
+}
+.field .barbell-plate { background: transparent; }
+.barbell-plate-fill {
+  position: absolute; inset: 0; background: var(--plate); transform-origin: bottom;
+  transition: transform 640ms var(--ease-out);
+}
+@keyframes rack { from { transform: translateX(72px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ─── Logging a set ──────────────────────────────────────────────────────── */
+.set-done { position: relative; }
+.set-done::before {
+  content: ""; position: absolute; inset: 0; border-radius: 18px; background: var(--tone); opacity: 0;
+  animation: set-flash 720ms var(--ease-out);
   pointer-events: none;
 }
-.week-hero-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #83838c; }
-.week-hero-number { margin-top: 4px; font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: #fff; }
-.week-hero-number span { margin-left: 8px; font-size: 15px; font-weight: 600; letter-spacing: 0; color: #9a9aa2; }
-.week-hero-streak { font-size: 12px; font-weight: 600; color: #d4ff3a; background: rgba(212, 255, 58, 0.1); border-radius: 999px; padding: 5px 10px; white-space: nowrap; }
-.week-hero-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 18px; }
-.week-hero-day { display: grid; justify-items: center; gap: 6px; animation: fade-up 260ms var(--ease-out) both; }
-.week-hero-dot { width: 100%; max-width: 36px; height: 36px; border-radius: 11px; background: rgba(255, 255, 255, 0.06); transition: background-color 300ms var(--ease-out); }
-.week-hero-day[data-today] .week-hero-dot { outline: 1.5px solid rgba(212, 255, 58, 0.7); outline-offset: 2px; }
-.week-hero-weekday { font-size: 11px; font-weight: 600; color: #83838c; }
-.week-hero-day[data-today] .week-hero-weekday { color: #d4ff3a; }
-.week-hero-stats { display: flex; gap: 22px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
-.week-hero-stats div { display: flex; align-items: baseline; gap: 6px; }
-.week-hero-stats b { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; }
-.week-hero-stats span { font-size: 12px; color: #9a9aa2; }
-
-/* ── Tab bar: one marker that glides to the active tab ── */
-.tab-marker {
-  position: absolute;
-  top: 5px;
-  height: 3px;
-  width: 28px;
-  border-radius: 999px;
-  background: #d4ff3a;
-  box-shadow: 0 0 10px #d4ff3a;
-  transition: left 320ms var(--ease-out);
+@keyframes set-flash { 0% { opacity: 0.9; clip-path: inset(0 100% 0 0 round 18px); } 45% { opacity: 0.9; clip-path: inset(0 round 18px); } 100% { opacity: 0; clip-path: inset(0 round 18px); } }
+.check-draw path { stroke-dasharray: 24; animation: draw 420ms 120ms var(--ease-out) both; }
+@keyframes draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+.big-field {
+  width: 100%; min-width: 0; background: transparent; outline: none; text-align: center;
+  font-size: 2.75rem; line-height: 1; height: 3.5rem;
+  font-weight: 750; font-stretch: 118%; letter-spacing: -0.045em;
 }
-.tab-icon { transition: transform 200ms var(--ease-out), color 200ms var(--ease-out); }
-[aria-current="page"] .tab-icon { transform: translateY(-1px) scale(1.08); }
+.big-field::placeholder { color: var(--sys-label3); opacity: 0.6; }
+
+/* ─── A running training, docked above the tab bar ───────────────────────── */
+.now-bar {
+  position: fixed; z-index: 30; left: 12px; right: 12px;
+  bottom: calc(var(--dock) + 8px);
+  display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 18px 0 10px; border-radius: 32px;
+  background: var(--tone); color: var(--tone-ink);
+  box-shadow: 0 18px 36px -18px rgb(0 0 0 / 60%);
+  animation: dock 480ms var(--ease-out) both;
+  transition: transform 180ms var(--ease-out);
+}
+.now-bar:active { transform: scale(0.98); }
+.now-bar .spin { animation: spin 7s linear infinite; }
+@media (min-width: 1024px) { .now-bar { left: auto; right: 32px; bottom: 28px; min-width: 340px; } }
+@keyframes dock { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ─── The rest between two sets, docked in thumb reach ───────────────────── */
+.rest-bar {
+  position: fixed; z-index: 40; left: 12px; right: 12px; bottom: calc(var(--dock) + 8px);
+  display: flex; align-items: center; gap: 6px; height: 60px; padding: 0 8px; border-radius: 30px;
+  background: var(--primary); color: var(--primary-foreground);
+  box-shadow: 0 18px 36px -18px rgb(0 0 0 / 60%);
+  animation: dock 420ms var(--ease-out) both;
+}
+.app-root:has(.now-bar) .rest-bar { bottom: calc(var(--dock) + 80px); }
+.rest-bar > button { height: 44px; }
+.rest-btn {
+  flex: none; display: grid; place-items: center; width: 48px; border-radius: 99px;
+  background: color-mix(in srgb, currentColor 11%, transparent); font-size: 15px; font-weight: 700;
+}
+.rest-btn:disabled { opacity: 0.4; }
+.rest-bar :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+@media (min-width: 640px) { .rest-bar { left: 50%; right: auto; width: 380px; margin-left: -190px; } }
+@media (min-width: 1024px) { .rest-bar, .app-root:has(.now-bar) .rest-bar { bottom: 28px; } }
+
+/* ─── Tab bar ────────────────────────────────────────────────────────────── */
+.tab-bar {
+  position: relative; display: flex; height: 64px; padding: 6px; border-radius: 32px;
+  background: var(--bar-bg); box-shadow: var(--bar-shadow);
+}
+.tab-thumb {
+  position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / var(--n));
+  border-radius: 26px; background: var(--primary);
+  transform: translateX(calc(var(--at) * 100%));
+  transition: transform 460ms var(--ease-out);
+}
+.tab {
+  position: relative; flex: 1; display: grid; place-content: center; justify-items: center; gap: 3px;
+  border-radius: 26px; color: var(--sys-label2); font-size: 11px; font-weight: 600; line-height: 1;
+  transition: color 240ms var(--ease-out);
+}
+.tab[aria-current="page"] { color: var(--primary-foreground); }
+
+/* ─── Arrivals ───────────────────────────────────────────────────────────── */
+@keyframes page-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.page-in { animation: page-in 380ms var(--ease-out) both; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.stagger-children > * { animation: fade-up 420ms var(--ease-out) both; }
+.stagger-children > *:nth-child(2) { animation-delay: 40ms; }
+.stagger-children > *:nth-child(3) { animation-delay: 75ms; }
+.stagger-children > *:nth-child(4) { animation-delay: 105ms; }
+.stagger-children > *:nth-child(5) { animation-delay: 130ms; }
+.stagger-children > *:nth-child(n+6) { animation-delay: 150ms; }
+.skeleton { border-radius: 24px; background: var(--card); animation: pulse 1.6s ease-in-out infinite; }
+
+/* Charts draw themselves once. */
+.chart-line { stroke-dasharray: 1; animation: chart-draw 1100ms var(--ease-out) both; }
+@keyframes chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.chart-area { animation: fade-in 700ms 420ms var(--ease-out) both; }
+.chart-bar { transform-origin: bottom; animation: grow 620ms var(--ease-out) both; animation-delay: calc(var(--i) * 24ms); }
+@keyframes grow { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-in, .week-hero, .week-hero-day { animation: none; }
-  .tab-marker, .workout-row { transition: none; }
+  .page-title, .fit-title > span, .page-in, .stagger-children > *, .week svg, .barbell-plate, .now-bar, .rest-bar { animation: fade-in 200ms ease both !important; }
+  .now-bar .spin, .set-done::before { animation: none !important; }
 }
 
-/* ── Plans: one chip per day, in its split's colour ── */
-.plan-card { transition: transform 160ms var(--ease-out); }
-.plan-card:active { transform: scale(0.985); }
+/* ─── A plan: its days as a stack of colour ──────────────────────────────── */
+.bands { overflow: hidden; border-radius: 32px; }
+.band {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 104px; padding: 16px 24px; background: var(--tone); color: var(--tone-ink);
+  transition: min-height 520ms var(--ease-out);
+  animation: band-in 640ms var(--ease-out) both; animation-delay: calc(var(--i) * 70ms);
+}
+.band .fit-title { flex: 1; min-width: 0; }
+.band .fit-title > span { animation-delay: calc(120ms + var(--i) * 70ms); }
+.band .row-plate { transition: transform 700ms var(--ease-out); }
+@keyframes band-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@media (min-width: 768px) { .band { min-height: 150px; padding: 20px 40px; } }
+@media (hover: hover) {
+  .bands:hover .band:hover { min-height: 190px; }
+  .band:hover .row-plate { transform: rotate(150deg); }
+}
+/* A name that can be typed over, set like a page title. */
+.title-field {
+  width: 100%; background: transparent; outline: none; border-radius: 12px;
+  font-size: clamp(2rem, 9.5vw, 4.25rem) !important;
+  font-weight: 800; font-stretch: 125%; letter-spacing: -0.04em; line-height: 1.1;
+}
+.title-field:focus-visible { box-shadow: 0 3px 0 0 var(--foreground); border-radius: 0; }
+.quiet-field {
+  height: 44px; min-width: 0; border-radius: 14px; text-align: center; outline: none;
+  background: var(--sys-fill); font-weight: 650; border: 2px solid transparent;
+  transition: border-color 160ms var(--ease-out);
+}
+.quiet-field:focus-visible { border-color: var(--foreground); }
+.no-spin { -moz-appearance: textfield; appearance: textfield; }
+.no-spin::-webkit-inner-spin-button, .no-spin::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+/* On/off, filled with the tone of the training it belongs to (white without one). */
+.switch {
+  position: relative; flex: none; width: 56px; height: 34px; border-radius: 99px; background: var(--sys-fill2);
+  transition: background-color 260ms var(--ease-out);
+}
+.switch::after {
+  content: ""; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+  transition: transform 320ms var(--ease-out);
+}
+.switch[data-on] { background: var(--switch, var(--tone)); }
+.switch[data-on]::after { transform: translateX(22px); }
+/* Filter chips: neutral until chosen, then in their plate colour. */
+.chip {
+  flex: none; height: 44px; padding: 0 18px; border-radius: 99px; font-weight: 600; font-size: 15px;
+  background: var(--sys-fill); color: var(--sys-label2);
+  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
+}
+.chip[aria-pressed="true"] { background: var(--tone); color: var(--tone-ink); }
+.chip[data-all][aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }
+/* A real load on a colour field: plates keep their own colours, outlined in ink. */
+.field .loaded-on-field .barbell-plate { width: 18px !important; flex: none; border-radius: 6px; }
+.field .loaded-on-field .barbell-stack { max-width: none; gap: 3px; }
 
-/* ── iPhone: text fields at 16 px, or Safari / the app's web view zooms in on focus ── */
-@media (pointer: coarse) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+/* ─── One out of a few, all visible ──────────────────────────────────────── */
+.choice { display: flex; gap: 6px; }
+.choice-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.choice > button, .day-toggles > button {
+  flex: 1; min-width: 0; height: 50px; padding: 0 8px; border-radius: 18px;
+  background: var(--card); color: var(--sys-label2); font-weight: 600;
+  transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out), border-radius 320ms var(--ease-out);
 }
+.choice > button[aria-pressed="true"], .day-toggles > button[aria-pressed="true"] {
+  background: var(--primary); color: var(--primary-foreground); border-radius: 26px;
+}
+.tone .choice > button[aria-pressed="true"], .tone .day-toggles > button[aria-pressed="true"] {
+  background: var(--tone); color: var(--tone-ink);
+}
+/* Weekdays: a chosen day is round, a plate. */
+.day-toggles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.day-toggles > button { padding: 0; height: auto; aspect-ratio: 1; max-height: 64px; border-radius: 14px; font-size: 15px; }
+.day-toggles > button[aria-pressed="true"] { border-radius: 99px; }
+@media (min-width: 640px) { .day-toggles { max-width: 26rem; } }
 
-/* ── Workouts: today's fixed workout, one tap to start ── */
-.today-start {
-  display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  padding: 16px 16px 16px 18px; border-radius: 20px;
-  background: linear-gradient(120deg, color-mix(in oklab, var(--hue) 22%, #111114), #0e0e11 70%);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--hue) 35%, transparent);
-  animation: page-in 300ms var(--ease-out) both;
+/* ─── A blank training ───────────────────────────────────────────────────── */
+.new-workout {
+  display: flex; flex-direction: column; flex: 1; justify-content: flex-end;
+  min-height: 220px; max-height: min(460px, 38dvh); margin-top: 16px; padding: 20px;
+  transition: background-color 420ms var(--ease-out);
 }
-.today-start-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in oklab, var(--hue) 80%, white); }
-.today-start-name { margin-top: 2px; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; color: #fff; line-height: 1.1; }
-.today-start-sub { margin-top: 2px; font-size: 13px; color: #9a9aa2; }
-.today-start-go {
-  display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px; border-radius: 16px;
-  background: var(--hue); color: #0a0a0a; font-weight: 800; font-size: 16px; flex-shrink: 0;
-  transition: transform 160ms var(--ease-out), opacity 160ms;
+.new-workout-plate { position: absolute; z-index: -1; right: -22%; top: -16%; width: 78%; max-width: 420px; height: auto; opacity: 0.14; }
+
+/* ─── Cardio ─────────────────────────────────────────────────────────────── */
+.cardio-band:nth-child(even) { background: color-mix(in oklab, var(--tone) 88%, black); }
+.cardio-live {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 20px 16px 16px;
+  min-height: max(520px, calc(100dvh - var(--dock) - var(--docked, 0px) - env(safe-area-inset-top, 0px) - 26px));
+  transition: background-color 900ms var(--ease-out);
 }
-.today-start-go:active { transform: scale(0.96); }
-.today-start-go:disabled { opacity: .6; }
-.today-start-rest { padding-block: 14px; }
-.today-start-rest .today-start-eyebrow { color: #9a9aa2; }
+@media (min-width: 1024px) { .cardio-live { padding: 36px 40px; min-height: calc(100dvh - 9rem); } }
+.cardio-figure {
+  font-size: min(44vh, calc(100vw / (var(--len) * 0.78 + 0.5)), 26rem);
+  font-weight: 800; font-stretch: 125%; letter-spacing: -0.06em; line-height: 0.86; padding-bottom: 0.08em;
+  animation: press-out 700ms var(--ease-out) both;
+}
+.cardio-track { height: 14px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, var(--tone-ink) 18%, transparent); }
+.cardio-track > span { display: block; height: 100%; border-radius: inherit; background: var(--tone-ink); transition: width 700ms var(--ease-out); }
+.cardio-stats { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.cardio-stats dt { font-weight: 600; }
+.cardio-stats dd { font-size: 2.125rem; font-weight: 750; font-stretch: 112%; letter-spacing: -0.04em; line-height: 1.1; }
+
+/* ─── Logged out: login, registration, landing page ──────────────────────── */
+.auth {
+  display: grid; min-height: 100dvh; padding: 10px; gap: 24px; grid-template-rows: minmax(210px, 1fr) auto;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+}
+.auth-field { padding: 22px 20px; }
+.auth-field .barbell-scene { position: absolute; inset: 40% 0 -6%; z-index: -1; }
+/* Four fields need the room: the first plate moves up beside the title. */
+.auth-field[data-kind="register"] { display: flex; flex-direction: column; justify-content: space-between; }
+.auth-field[data-kind="register"] .barbell-scene { inset: -4% -4% 36% 46%; }
+.auth-form { width: 100%; max-width: 26rem; margin-inline: auto; padding-inline: 10px; }
+@media (min-width: 1024px) {
+  .auth { grid-template: minmax(0, 1fr) / minmax(0, 1.35fr) minmax(0, 1fr); padding: 16px; gap: 16px; }
+  .auth-field { padding: 36px 40px; }
+  .auth-field[data-kind="register"] { display: block; }
+  .auth-field .barbell-scene, .auth-field[data-kind="register"] .barbell-scene { inset: 28% 0 0; }
+  .auth-form { align-self: center; }
+}
+.landing { padding: 10px; padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+/* Nothing scrolls through behind the clock and the Dynamic Island. */
+.landing::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 10; height: env(safe-area-inset-top, 0px); background: var(--background); }
+.landing-hero {
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: calc(100dvh - 20px - env(safe-area-inset-top, 0px) - max(0px, env(safe-area-inset-bottom, 0px) - 6px)); padding: 16px;
+  transition: background-color 520ms var(--ease-out), color 200ms;
+}
+.landing-copy { margin-top: 26px; }
+.landing-hero .barbell-scene { position: absolute; inset: 36% 0 150px; z-index: -1; }
+.landing-foot { grid-row: 4; display: grid; gap: 12px; }
+.landing-picks { display: flex; gap: 6px; }
+.landing-picks .field-btn { flex: 1 1 auto; padding-inline: 6px; font-size: 14px; }
+.landing-foot .field-btn[data-main] { height: 60px; font-size: 17px; padding-inline: 32px; }
+.landing-grid { display: grid; gap: 10px; margin-top: 10px; }
+.landing-statement { display: flex; flex-direction: column; min-height: 380px; padding: 28px 24px; }
+.landing-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 32px 14px calc(20px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 768px) {
+  .landing { padding: 16px; }
+  .landing-hero { min-height: calc(100dvh - 32px); padding: 28px 40px 40px; }
+  .landing-hero .barbell-scene { inset: 14% -4% 4% 42%; mask-image: linear-gradient(90deg, transparent, #000 9%); }
+  .landing-copy { max-width: 62%; margin-top: 6dvh; }
+  .landing-picks .field-btn { flex: none; padding-inline: 18px; font-size: 15px; }
+  .landing-foot { display: flex; align-items: center; justify-content: space-between; }
+  .landing-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+  .landing-statement { min-height: 480px; padding: 40px; }
+}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/app-link";
 import { useRouter } from "next/navigation";
 import { planHref, workoutHref } from "@/lib/workout-href";
-import { ArrowLeft, ArrowRightLeft, GripVertical, HeartPulse, MoreHorizontal, Plus, Trash2, Play } from "lucide-react";
+import { ArrowRightLeft, GripVertical, MoreHorizontal, Plus, Trash2, Play } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   DndContext,
@@ -17,14 +17,13 @@ import {
 } from "@dnd-kit/core";
 import {
   SortableContext,
+  rectSortingStrategy,
   verticalListSortingStrategy,
   useSortable,
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -41,7 +40,9 @@ import { startPlanSessionOffline } from "@/lib/offline/plan-session-offline";
 import { useI18n } from "@/lib/i18n-provider";
 import { toast } from "sonner";
 import { ExercisePickerDialog } from "@/features/workouts/components/exercise-picker-dialog";
-import { splitHue } from "@/lib/split-hue";
+import { splitTone, toneVars } from "@/lib/split-hue";
+import { FitTitle } from "@/components/plate/fit-title";
+import { BackButton } from "@/components/layout/back-button";
 
 type ExerciseRef = {
   id: string;
@@ -128,95 +129,90 @@ function SortablePseRow({
   };
 
   return (
-    <li
-      ref={setNodeRef}
-      style={style}
-      className="space-y-1.5 rounded-lg border px-2 py-1.5 text-sm"
-    >
-      <div className="flex items-center gap-2">
-      <button
-        type="button"
-        className="-my-2 -ml-2 cursor-grab touch-none shrink-0 py-2 pl-2 pr-0.5 text-muted-foreground/50 hover:text-muted-foreground active:cursor-grabbing"
-        aria-label="Drag to reorder"
-        {...attributes}
-        {...listeners}
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
-      <Link
-        href={exercisePath(pse.exerciseId)}
-        className="min-w-0 flex-1 truncate font-medium hover:underline underline-offset-2"
-      >
-        {pse.exercise.name}
-      </Link>
-      <div className="flex items-center gap-2">
-        <Label htmlFor={`sets-${pse.id}`} className="sr-only sm:not-sr-only text-muted-foreground text-xs">
-          {targetSetsLabel}
-        </Label>
-        <Input
-          id={`sets-${pse.id}`}
-          type="number"
-          min={1}
-          max={20}
-          className="h-9 w-14 text-center"
-          defaultValue={pse.targetSets}
-          key={`${pse.id}-${pse.targetSets}`}
-          onBlur={(e) => {
-            const n = parseInt(e.target.value, 10);
-            if (n !== pse.targetSets && n >= 1 && n <= 20) onUpdatePse(pse.id, { targetSets: n });
-          }}
-        />
+    <li ref={setNodeRef} style={style} className="py-3">
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          className="-ml-2 flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center text-ink3 hover:text-foreground active:cursor-grabbing"
+          aria-label={t("plans.reorderExercise")}
+          {...attributes}
+          {...listeners}
+        >
+          <GripVertical className="h-5 w-5" />
+        </button>
+        <Link
+          href={exercisePath(pse.exerciseId)}
+          className="min-w-0 flex-1 text-[1.0625rem] leading-tight font-bold tracking-tight underline-offset-4 hover:underline"
+        >
+          {pse.exercise.name}
+        </Link>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="-mr-2 shrink-0 text-ink3 hover:text-destructive"
+          onClick={() => onRemove(pse.id)}
+          aria-label={t("plans.removeExercise")}
+        >
+          <Trash2 className="!size-4" />
+        </Button>
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="shrink-0 text-muted-foreground hover:text-destructive"
-        onClick={() => onRemove(pse.id)}
-        aria-label={t("plans.removeExercise")}
-      >
-        <Trash2 className="h-4 w-4" />
-      </Button>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pl-7 text-xs text-muted-foreground">
-        <label className="flex items-center gap-1.5" title={t("plans.repRangeHint")}>
-          {t("plans.repRange")}
-          <Input
+      <div className="mt-1 grid grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-2 pl-7 text-sm text-ink2">
+        <label>
+          <input
             type="number"
             inputMode="numeric"
             min={1}
-            max={100}
-            placeholder="–"
-            aria-label={`${t("plans.repRange")} min`}
-            className="h-9 w-12 px-1 text-center text-sm"
-            defaultValue={pse.repMin ?? ""}
-            key={`${pse.id}-min-${pse.repMin}`}
+            max={20}
+            className="quiet-field no-spin w-full text-foreground"
+            defaultValue={pse.targetSets}
+            key={`${pse.id}-${pse.targetSets}`}
             onBlur={(e) => {
-              const v = parseReps(e.target.value);
-              if (v !== undefined && v !== (pse.repMin ?? null)) onUpdatePse(pse.id, { repMin: v });
+              const n = parseInt(e.target.value, 10);
+              if (n !== pse.targetSets && n >= 1 && n <= 20) onUpdatePse(pse.id, { targetSets: n });
             }}
           />
-          –
-          <Input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={100}
-            placeholder="–"
-            aria-label={`${t("plans.repRange")} max`}
-            className="h-9 w-12 px-1 text-center text-sm"
-            defaultValue={pse.repMax ?? ""}
-            key={`${pse.id}-max-${pse.repMax}`}
-            onBlur={(e) => {
-              const v = parseReps(e.target.value);
-              if (v !== undefined && v !== (pse.repMax ?? null)) onUpdatePse(pse.id, { repMax: v });
-            }}
-          />
+          <span className="mt-1 block text-center">{targetSetsLabel}</span>
         </label>
-        <label className="flex items-center gap-1.5">
-          {t("plans.rest")}
+        <div title={t("plans.repRangeHint")}>
+          <div className="quiet-field flex items-center justify-center focus-within:border-foreground">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={100}
+              placeholder="–"
+              aria-label={t("plans.repMin")}
+              className="no-spin h-full w-0 flex-1 bg-transparent text-center text-foreground outline-none"
+              defaultValue={pse.repMin ?? ""}
+              key={`${pse.id}-min-${pse.repMin}`}
+              onBlur={(e) => {
+                const v = parseReps(e.target.value);
+                if (v !== undefined && v !== (pse.repMin ?? null)) onUpdatePse(pse.id, { repMin: v });
+              }}
+            />
+            <span aria-hidden>–</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={100}
+              placeholder="–"
+              aria-label={t("plans.repMax")}
+              className="no-spin h-full w-0 flex-1 bg-transparent text-center text-foreground outline-none"
+              defaultValue={pse.repMax ?? ""}
+              key={`${pse.id}-max-${pse.repMax}`}
+              onBlur={(e) => {
+                const v = parseReps(e.target.value);
+                if (v !== undefined && v !== (pse.repMax ?? null)) onUpdatePse(pse.id, { repMax: v });
+              }}
+            />
+          </div>
+          <span className="mt-1 block text-center">{t("plans.repRange")}</span>
+        </div>
+        <label>
           <select
-            className="h-9 rounded-md border bg-transparent px-1.5 text-sm text-foreground"
+            className="quiet-field w-full appearance-none px-2 text-foreground"
             value={pse.restSeconds ?? ""}
             onChange={(e) =>
               onUpdatePse(pse.id, { restSeconds: e.target.value === "" ? null : Number(e.target.value) })
@@ -229,6 +225,7 @@ function SortablePseRow({
               </option>
             ))}
           </select>
+          <span className="mt-1 block text-center">{t("plans.rest")}</span>
         </label>
       </div>
     </li>
@@ -288,131 +285,121 @@ function SortableSessionCard({
   const byId = new Map(s.exercises.map((p) => [p.id, p]));
 
   return (
-    <li ref={setNodeRef} style={style}>
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0 pb-2">
-          <div className="flex w-full items-center gap-2 min-w-0">
-            <button
-              type="button"
-              className="-my-2 -ml-2 cursor-grab touch-none shrink-0 py-2 pl-2 pr-0.5 text-muted-foreground/40 hover:text-muted-foreground active:cursor-grabbing"
-              aria-label="Drag to reorder day"
-              {...attributes}
-              {...listeners}
-            >
-              <GripVertical className="h-4 w-4" />
-            </button>
-            <CardTitle className="text-base">{s.name}</CardTitle>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button type="button" size="sm" variant="ghost" className="ml-auto" aria-label={t("plans.dayActions")} />}
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {otherPlans.map((p) => (
-                  <DropdownMenuItem key={p.id} onClick={() => onMoveSession(s.id, p.id)}>
-                    <ArrowRightLeft className="mr-2 h-4 w-4" />
-                    {t("plans.moveTo")} {p.name}
-                  </DropdownMenuItem>
-                ))}
-                {otherPlans.length ? <DropdownMenuSeparator /> : null}
-                <DropdownMenuItem variant="destructive" onClick={() => onDeleteSession(s.id)}>
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  {t("plans.removeDay")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-          <div className="flex w-full flex-wrap items-center gap-2">
-            <Button size="sm" onClick={() => onStart(s.id)} disabled={startingId === s.id}>
-              <Play className="mr-1 h-3.5 w-3.5" />
-              {startingId === s.id ? t("plans.starting") : t("plans.startThisDay")}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => onPickExercise(s.id)}>
-              <Plus className="mr-1 h-3.5 w-3.5" />
-              {t("workouts.addExercise")}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {/* Bound to weekdays: the workouts page then offers this day to start on those days. */}
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("plans.fixedDays")}</p>
-            <div className="flex gap-1.5" role="group" aria-label={t("plans.fixedDays")}>
-              {WEEKDAY_KEYS.map((key, i) => {
-                const on = days.includes(i);
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => onSetWeekdays(s.id, on ? days.filter((d) => d !== i) : [...days, i])}
-                    className="h-10 flex-1 rounded-xl text-[13px] font-semibold transition-colors duration-150 active:scale-95"
-                    style={on
-                      ? { background: splitHue(s.name), color: "#0A0A0A" }
-                      : { background: "rgba(255,255,255,0.06)", color: "#9A9AA2" }}
-                  >
-                    {t(`settings.${key}`)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          {/* After this day the finish summary (and the Watch) offer indoor run/bike or elliptical. */}
+    <li ref={setNodeRef} style={style} className="overflow-hidden rounded-[32px] bg-card">
+      <div className="field !rounded-none p-5 sm:p-8" style={toneVars(splitTone(s.name))}>
+        <div className="flex items-start gap-2">
           <button
             type="button"
-            role="switch"
-            aria-checked={!!s.cardioAfter}
-            onClick={() => onSetCardioAfter(s.id, !s.cardioAfter)}
-            className="flex w-full items-center gap-3 rounded-xl bg-white/[0.04] px-3 py-2.5 text-left transition-colors active:scale-[0.99]"
+            className="-ml-2 flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center opacity-60 hover:opacity-100 active:cursor-grabbing"
+            aria-label={t("plans.reorderDay")}
+            {...attributes}
+            {...listeners}
           >
-            <HeartPulse className="h-4 w-4 shrink-0" style={{ color: s.cardioAfter ? splitHue(s.name) : "#9A9AA2" }} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium">{t("plans.cardioAfter")}</span>
-              <span className="block text-xs text-muted-foreground">{t("plans.cardioAfterHint")}</span>
-            </span>
-            <span
-              aria-hidden
-              className="relative h-6 w-10 shrink-0 rounded-full transition-colors"
-              style={{ background: s.cardioAfter ? splitHue(s.name) : "rgba(255,255,255,0.14)" }}
-            >
-              <span
-                className="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left]"
-                style={{ left: s.cardioAfter ? "1.125rem" : "0.125rem" }}
-              />
-            </span>
+            <GripVertical className="h-5 w-5" />
           </button>
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-            {t("plans.exercisesInDay")}
-          </p>
-          {s.exercises.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("plans.noExercisesInDay")}</p>
-          ) : (
-            <DndContext
-              sensors={exerciseSensors}
-              collisionDetection={closestCenter}
-              onDragEnd={(e) => onExerciseDragEnd(s.id, e)}
+          <FitTitle as="h3" max={84} className="min-w-0 flex-1">
+            {s.name}
+          </FitTitle>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<button type="button" className="field-btn shrink-0" data-icon aria-label={t("plans.dayActions")} />}
             >
-              <SortableContext items={pseIds} strategy={verticalListSortingStrategy}>
-                <ul className="space-y-2">
-                  {pseIds
-                    .map((id) => byId.get(id))
-                    .filter((p): p is Pse => !!p)
-                    .map((pse) => (
-                      <SortablePseRow
-                        key={pse.id}
-                        pse={pse}
-                        onRemove={onRemovePse}
-                        onUpdatePse={onUpdatePse}
-                        targetSetsLabel={t("plans.targetSets")}
-                      />
-                    ))}
-                </ul>
-              </SortableContext>
-            </DndContext>
-          )}
-        </CardContent>
-      </Card>
+              <MoreHorizontal className="h-5 w-5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              {otherPlans.map((p) => (
+                <DropdownMenuItem key={p.id} onClick={() => onMoveSession(s.id, p.id)}>
+                  <ArrowRightLeft className="mr-1 h-4 w-4" />
+                  {t("plans.moveTo")} {p.name}
+                </DropdownMenuItem>
+              ))}
+              {otherPlans.length ? <DropdownMenuSeparator /> : null}
+              <DropdownMenuItem variant="destructive" onClick={() => onDeleteSession(s.id)}>
+                <Trash2 className="mr-1 h-4 w-4" />
+                {t("plans.removeDay")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {/* Bound to weekdays: the workouts page then offers this day to start on those days. */}
+        <div className="mt-6 flex gap-1.5 sm:max-w-md" role="group" aria-label={t("plans.fixedDays")}>
+          {WEEKDAY_KEYS.map((key, i) => {
+            const on = days.includes(i);
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onSetWeekdays(s.id, on ? days.filter((d) => d !== i) : [...days, i])}
+                className="field-btn min-w-0 flex-1 !px-0"
+                data-solid={on || undefined}
+              >
+                {t(`settings.${key}`)}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          className="field-btn mt-3 !h-14 w-full !text-[1.0625rem] sm:w-auto sm:!px-10"
+          data-solid
+          onClick={() => onStart(s.id)}
+          disabled={startingId === s.id}
+        >
+          <Play className="h-5 w-5" fill="currentColor" />
+          {startingId === s.id ? t("plans.starting") : t("plans.start")}
+        </button>
+      </div>
+
+      <div className="tone p-5 sm:p-8" style={toneVars(splitTone(s.name))}>
+        {s.exercises.length === 0 ? (
+          <p className="text-ink2">{t("plans.noExercisesInDay")}</p>
+        ) : (
+          <DndContext
+            sensors={exerciseSensors}
+            collisionDetection={closestCenter}
+            onDragEnd={(e) => onExerciseDragEnd(s.id, e)}
+          >
+            <SortableContext items={pseIds} strategy={rectSortingStrategy}>
+              <ul className="-my-3 grid grid-cols-[minmax(0,1fr)] gap-x-12 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+                {pseIds
+                  .map((id) => byId.get(id))
+                  .filter((p): p is Pse => !!p)
+                  .map((pse) => (
+                    <SortablePseRow
+                      key={pse.id}
+                      pse={pse}
+                      onRemove={onRemovePse}
+                      onUpdatePse={onUpdatePse}
+                      targetSetsLabel={t("plans.targetSets")}
+                    />
+                  ))}
+              </ul>
+            </SortableContext>
+          </DndContext>
+        )}
+        <Button variant="outline" className="mt-5" onClick={() => onPickExercise(s.id)}>
+          <Plus />
+          {t("workouts.addExercise")}
+        </Button>
+
+        {/* After this day the finish summary (and the Watch) offer indoor run/bike or elliptical. */}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={!!s.cardioAfter}
+          onClick={() => onSetCardioAfter(s.id, !s.cardioAfter)}
+          className="mt-6 flex w-full items-center gap-4 text-left"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{t("plans.cardioAfter")}</span>
+            <span className="mt-0.5 block max-w-[52ch] text-sm text-ink2">{t("plans.cardioAfterHint")}</span>
+          </span>
+          <span aria-hidden className="switch" data-on={s.cardioAfter || undefined} />
+        </button>
+      </div>
     </li>
   );
 }
@@ -778,28 +765,18 @@ export function PlanDetailView({ planId }: PlanDetailViewProps) {
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <div className="h-8 w-48 animate-pulse rounded bg-muted" />
-        <div className="h-40 animate-pulse rounded-xl bg-muted/80" />
+      <div className="space-y-6" aria-hidden>
+        <div className="skeleton h-14 w-3/4" />
+        <div className="skeleton h-96 !rounded-[32px]" />
       </div>
     );
   }
 
   if (error || !plan) {
     return (
-      <div className="space-y-4">
-        <Link
-          href={ROUTES.plans}
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "inline-flex gap-1 -ml-2")}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("plans.backToPlans")}
-        </Link>
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            {error ?? t("plans.planNotFound")}
-          </CardContent>
-        </Card>
+      <div>
+        <BackButton href={ROUTES.plans} />
+        <h1 className="section-title">{error ?? t("plans.planNotFound")}</h1>
       </div>
     );
   }
@@ -809,63 +786,43 @@ export function PlanDetailView({ planId }: PlanDetailViewProps) {
     .filter((s): s is PlanSession => !!s);
 
   return (
-    <div className="space-y-6">
-      <Link
-        href={ROUTES.plans}
-        className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "inline-flex gap-1 -ml-2")}
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t("plans.backToPlans")}
-      </Link>
-
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1 space-y-1">
-          {/* Inline-editable title: saves on blur / Enter, no extra button. */}
-          <Input
-            aria-label={t("plans.renamePlan")}
-            value={planNameDraft}
-            onChange={(e) => setPlanNameDraft(e.target.value)}
-            onBlur={() => void savePlanName()}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-            }}
-            maxLength={120}
-            disabled={savingPlanName}
-            className="h-auto border-0 bg-transparent px-0 py-1 text-2xl font-bold tracking-tight shadow-none focus-visible:ring-0 dark:bg-transparent"
-          />
-          {plan.description ? (
-            <p className="text-sm text-muted-foreground">{plan.description}</p>
-          ) : null}
+    <div className="space-y-8">
+      <header>
+        <div className="flex items-center justify-between">
+          <BackButton href={ROUTES.plans} />
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button type="button" variant="outline" size="icon" className="mb-5" aria-label={t("plans.moreActions")} />}
+            >
+              <MoreHorizontal />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem variant="destructive" onClick={() => void deletePlan()}>
+                <Trash2 className="mr-1 h-4 w-4" />
+                {t("plans.deletePlan")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<Button type="button" variant="ghost" size="icon" aria-label={t("plans.moreActions")} />}
-          >
-            <MoreHorizontal className="h-5 w-5" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem variant="destructive" onClick={() => void deletePlan()}>
-              <Trash2 className="mr-2 h-4 w-4" />
-              {t("plans.deletePlan")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{t("plans.workoutDaysTitle")}</h2>
-        <Button variant="outline" size="sm" onClick={() => setDayDialogOpen(true)}>
-          <Plus className="mr-1 h-4 w-4" />
-          {t("plans.addWorkoutDay")}
-        </Button>
-      </div>
+        <h1 className="sr-only">{plan.name}</h1>
+        {/* Inline-editable title: saves on blur / Enter, no extra button. */}
+        <input
+          aria-label={t("plans.renamePlan")}
+          value={planNameDraft}
+          onChange={(e) => setPlanNameDraft(e.target.value)}
+          onBlur={() => void savePlanName()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+          maxLength={120}
+          disabled={savingPlanName}
+          className="title-field"
+        />
+        {plan.description ? <p className="mt-1 max-w-[60ch] text-lg text-ink2">{plan.description}</p> : null}
+      </header>
 
       {plan.sessions.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            {t("plans.emptyHint")}
-          </CardContent>
-        </Card>
+        <p className="max-w-lg text-lg text-ink2">{t("plans.emptyHint")}</p>
       ) : (
         <DndContext
           sensors={sensors}
@@ -899,13 +856,18 @@ export function PlanDetailView({ planId }: PlanDetailViewProps) {
         </DndContext>
       )}
 
+      <Button size="lg" variant="secondary" className="w-full" onClick={() => setDayDialogOpen(true)}>
+        <Plus />
+        {t("plans.addWorkoutDay")}
+      </Button>
+
       <Dialog open={dayDialogOpen} onOpenChange={setDayDialogOpen}>
         <DialogContent>
-          <form onSubmit={addDay}>
+          <form onSubmit={addDay} className="grid gap-5">
             <DialogHeader>
               <DialogTitle>{t("plans.newDayTitle")}</DialogTitle>
             </DialogHeader>
-            <div className="py-4">
+            <div>
               <Label htmlFor="day-name">{t("plans.dayName")}</Label>
               <Input
                 id="day-name"
