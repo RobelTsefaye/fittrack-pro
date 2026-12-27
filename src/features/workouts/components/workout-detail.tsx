@@ -187,20 +187,11 @@ function formatSetHint(
   t: (key: string, params?: Record<string, string | number | undefined>) => string
 ): string | null {
   if (entry.weight == null && entry.reps == null) return null;
-  const w =
-    entry.weight != null ? `${formatWeightForHint(Number(entry.weight))} ${weightUnit}` : "";
+  const weight = entry.weight != null ? formatWeightForHint(Number(entry.weight)) : "";
+  const w = weight ? `${weight} ${weightUnit}` : "";
   const r = entry.reps != null ? String(entry.reps) : "";
-  const values = w && r ? `${w} × ${r}` : w || r;
+  const values = weight && r ? `${weight} × ${r}` : w || r;
   return t("workouts.previousTrainingHint", { values });
-}
-
-function formatProgressionHint(
-  suggestion: ProgressionSuggestion,
-  weightUnit: string,
-  t: (key: string, params?: Record<string, string | number | undefined>) => string
-): string {
-  const values = `${formatWeightForHint(suggestion.weight)} ${weightUnit} × ${suggestion.reps}`;
-  return t("workouts.progressionHint", { values });
 }
 
 function deriveProgressions(
@@ -354,13 +345,13 @@ const SortableExerciseCard = memo(function SortableExerciseCard({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "rounded-[28px] bg-card p-4 sm:p-6",
+        "rounded-[28px] bg-card p-3 sm:p-6",
         isDragging && "shadow-[var(--bar-shadow)]",
         // Superset partners stick together as one block.
         we.supersetGroup != null && "ml-4 before:absolute before:inset-y-3 before:-left-4 before:w-1.5 before:rounded-full before:bg-tone",
       )}
     >
-        <header className="flex items-start gap-1">
+        <header className="flex items-start gap-1 pl-1">
           {isActive && (
             <button
               type="button"
@@ -427,10 +418,7 @@ const SortableExerciseCard = memo(function SortableExerciseCard({
               }
               progressionSuggestion={
                 progressionSuggestion && set.weight == null && set.reps == null && !set.isCompleted
-                  ? {
-                      ...progressionSuggestion,
-                      hint: formatProgressionHint(progressionSuggestion, weightLabel, t),
-                    }
+                  ? progressionSuggestion
                   : null
               }
               onMergeSet={
@@ -508,7 +496,7 @@ export function WorkoutDetail({
   weightUnit,
   initialWorkout = null,
 }: WorkoutDetailProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [workout, setWorkout] = useState<WorkoutData | null>(initialWorkout);
   const [loading, setLoading] = useState(initialWorkout == null);
@@ -1824,7 +1812,7 @@ export function WorkoutDetail({
   if (loading || rekeyRedirecting) {
     return (
       <div className="space-y-4" aria-hidden>
-        <div className="skeleton -mx-2 h-80 !rounded-[36px] lg:mx-0" />
+        <div className="skeleton h-80 !rounded-[32px]" />
         <div className="skeleton h-56" />
         <div className="skeleton h-56" />
       </div>
@@ -1865,11 +1853,15 @@ export function WorkoutDetail({
 
   return (
     <div className="tone space-y-4 lg:space-y-6" style={toneVars(tone)}>
-      <header className="field -mx-2 p-5 sm:p-8 lg:mx-0 lg:p-10">
+      <header className="field p-4 sm:p-8 lg:p-10">
         <div className="flex items-center justify-between gap-3">
           <Link href={ROUTES.workouts} className="field-btn" data-icon aria-label={t("workouts.backNavLong")}>
             <ArrowLeft className="h-5 w-5" />
           </Link>
+          {/* On a phone the clock sits in this row, so the first set is on screen from the start. */}
+          {isActive ? (
+            <p className="font-display text-[1.75rem] leading-none font-extrabold sm:hidden">{elapsedLabel}</p>
+          ) : null}
           {isActive ? (
             <button
               type="button"
@@ -1910,7 +1902,7 @@ export function WorkoutDetail({
           ) : null}
         </div>
 
-        <div className="mt-6 lg:mt-10">
+        <div className="mt-4 sm:mt-6 lg:mt-10">
           {workout.completedAt ? (
             <FitTitle max={148}>{name}</FitTitle>
           ) : (
@@ -1918,7 +1910,7 @@ export function WorkoutDetail({
               <h1 className="sr-only">{name}</h1>
               <div
                 className="fit-title fit-title-input"
-                style={{ ["--len" as string]: Math.max(5, nameDraft.length || 12), ["--max" as string]: "120px" }}
+                style={{ ["--len" as string]: Math.max(5, nameDraft.length || 12), ["--max" as string]: "clamp(2rem, 15vw, 120px)" }}
               >
                 <input
                   value={nameDraft}
@@ -1938,7 +1930,7 @@ export function WorkoutDetail({
           </p>
         </div>
 
-        <div className="mt-8 grid items-end gap-6 sm:grid-cols-[1fr_auto]">
+        <div className="mt-4 grid items-end gap-6 sm:mt-8 sm:grid-cols-[1fr_auto]">
           {workout.workoutExercises.length > 0 ? (
             <WorkoutProgressBar
               exercises={exerciseIds
@@ -1952,7 +1944,7 @@ export function WorkoutDetail({
             <span />
           )}
           {isActive ? (
-            <p className="font-display text-6xl leading-none font-extrabold max-sm:row-start-1 lg:text-8xl">
+            <p className="font-display text-6xl leading-none font-extrabold max-sm:hidden lg:text-8xl">
               {elapsedLabel}
             </p>
           ) : null}
@@ -2092,10 +2084,10 @@ export function WorkoutDetail({
       >
         {/* Focus the done button, not the note field: on a phone a focused
             textarea would pop the keyboard over the summary. */}
-        <DialogContent className="tone p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:max-w-lg sm:pb-3" style={toneVars(tone)} initialFocus={summaryDoneRef} showCloseButton={false}>
+        <DialogContent className="tone p-3 pb-0 sm:max-w-lg sm:pb-0" style={toneVars(tone)} initialFocus={summaryDoneRef} showCloseButton={false}>
           {completionSummary ? (
             <div className="space-y-4">
-              <div className="field !rounded-[24px] p-6">
+              <div className="field !rounded-[24px] p-5">
                 <DialogTitle className="fit-title !pr-0" style={{ ["--len" as string]: 8, ["--max" as string]: "72px" }}>
                   <span>{t("workouts.summaryHeadline")}</span>
                 </DialogTitle>
@@ -2103,20 +2095,20 @@ export function WorkoutDetail({
                   {t("workouts.sessionSummaryTitle")}
                 </DialogDescription>
                 <BarbellSide
-                  className="mt-6 !h-20"
+                  className="mt-4 !h-14 sm:mt-6 sm:!h-20"
                   plates={workout.workoutExercises.map((we) => ({ key: we.id, hue: tone.ink, title: we.exercise.name }))}
                 />
-                <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5">
+                <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4">
                   <div className="col-span-2">
                     <dd className="font-display text-5xl leading-none font-extrabold">
                       <CountUp value={Math.round(completionSummary.currentVolume)} /> {weightLabel}
                     </dd>
-                    <dt className="mt-1.5 font-semibold">
+                    <dt className="mt-1.5 text-[0.9375rem] leading-snug font-semibold text-pretty">
                       {t("workouts.summaryVolume")}
                       {completionSummary.hasPrevious
-                        ? `, ${completionSummary.volumeDelta >= 0 ? "+" : ""}${Math.round(completionSummary.volumeDelta).toLocaleString()} ${weightLabel}${
+                        ? `, ${completionSummary.volumeDelta >= 0 ? "+" : ""}${Math.round(completionSummary.volumeDelta).toLocaleString(locale)} ${weightLabel}${
                             completionSummary.volumeDeltaPct != null
-                              ? ` (${completionSummary.volumeDeltaPct > 0 ? "+" : ""}${completionSummary.volumeDeltaPct.toFixed(1)} %)`
+                              ? ` (${completionSummary.volumeDeltaPct > 0 ? "+" : ""}${completionSummary.volumeDeltaPct.toLocaleString(locale, { maximumFractionDigits: 0 })} %)`
                               : ""
                           } ${t("workouts.summaryVsLast")}`
                         : ""}
@@ -2136,7 +2128,7 @@ export function WorkoutDetail({
                   </div>
                 </dl>
               </div>
-              <div className="space-y-4 px-3">
+              <div className="space-y-4">
               {!completionSummary.hasPrevious ? (
                 <p className="text-ink2">{t("workouts.sessionSummaryNoPrevious")}</p>
               ) : null}
@@ -2164,10 +2156,11 @@ export function WorkoutDetail({
                 maxLength={1000}
                 rows={2}
               />
+              {/* Sticky: it has the focus, and must not scroll the headline away to be seen. */}
+              <div className="sticky bottom-0 z-10 bg-popover pt-1 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
               <Button
                 ref={summaryDoneRef}
-                // Sticky: it has the focus, and must not scroll the headline away to be seen.
-                className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-10 w-full shadow-[0_0_0_12px_var(--popover)]"
+                className="w-full"
                 size="lg"
                 disabled={savingSummaryNote}
                 onClick={() => void closeSummary()}
@@ -2176,6 +2169,7 @@ export function WorkoutDetail({
                   ? t("workouts.summaryNoteSave")
                   : t("workouts.summaryDone")}
               </Button>
+              </div>
               </div>
             </div>
           ) : null}

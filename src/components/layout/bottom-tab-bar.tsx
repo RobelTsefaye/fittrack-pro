@@ -22,7 +22,7 @@ export function BottomTabBar() {
   return (
     <nav
       className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 lg:hidden"
-      style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom, 0px))" }}
+      style={{ paddingBottom: "var(--tab-gap)" }}
       aria-label={t("nav.sectionTraining")}
     >
       <div className="tab-bar pointer-events-auto mx-auto max-w-md" style={{ ["--n" as string]: NAV_ITEMS.length }}>

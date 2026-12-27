@@ -33,14 +33,14 @@ export default function SettingsPage() {
       <div className="max-w-2xl space-y-6">
         <h1 className="page-title">{t("settings.title")}</h1>
         {/* The account as a steel plate: the one training-neutral colour. */}
-        <section className="field flex items-end gap-4 p-6" style={toneVars(STEEL)}>
-          <div className="min-w-0 flex-1 pt-14">
-            <FitTitle as="p" max={64}>
+        <section className="field flex min-h-28 items-center gap-4 p-5" style={toneVars(STEEL)}>
+          <div className="min-w-0 flex-1 pr-24">
+            <FitTitle as="p" max={40}>
               {name ?? t("settings.profile")}
             </FitTitle>
             {email ? <p className="mt-1 truncate font-medium">{email}</p> : null}
           </div>
-          <Plate label={initials} tone={ACCOUNT_PLATE} className="absolute -right-10 -top-14 h-44 w-44" />
+          <Plate label={initials} tone={ACCOUNT_PLATE} className="absolute -right-7 top-1/2 h-36 w-36 -translate-y-1/2" />
         </section>
         <div className="ios-group">
           <SettingsRow

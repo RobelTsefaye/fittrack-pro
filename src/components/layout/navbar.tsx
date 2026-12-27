@@ -12,10 +12,11 @@ function usePageTitle() {
   const pathname = usePathname();
   const { t } = useI18n();
 
-  if (pathname.startsWith(ROUTES.workouts))    return t("nav.workouts");
-  if (pathname.startsWith(ROUTES.plans))       return t("nav.plans");
-  if (pathname.startsWith(ROUTES.exercises))   return t("nav.exercises");
-  if (pathname.startsWith(ROUTES.settings))    return t("nav.settings");
+  // Only the four tabs: a page below them has its own back button and name.
+  if (pathname === ROUTES.workouts)  return t("nav.workouts");
+  if (pathname === ROUTES.plans)     return t("nav.plans");
+  if (pathname === ROUTES.exercises) return t("nav.exercises");
+  if (pathname === ROUTES.settings)  return t("nav.settings");
   return "";
 }
 
@@ -35,7 +36,7 @@ function subscribeOnline(callback: () => void) {
  * iOS large-title behaviour: pages render their own big heading, so the
  * compact bar title only fades in once the page has scrolled past it.
  */
-function useScrolledPastTitle(threshold = 84) {
+function useScrolledPast(threshold: number) {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -57,7 +58,8 @@ function useScrolledPastTitle(threshold = 84) {
 export function MobileTopBar() {
   const { t } = useI18n();
   const title = usePageTitle();
-  const showTitle = useScrolledPastTitle();
+  const showTitle = useScrolledPast(84) && !!title;
+  const scrolled = useScrolledPast(6);
   const isOnline = useSyncExternalStore(
     subscribeOnline,
     () => navigator.onLine,
@@ -66,9 +68,11 @@ export function MobileTopBar() {
 
   return (
     <header className="pointer-events-none absolute inset-x-0 top-0 z-20 lg:hidden">
+      {/* Behind the clock and the Dynamic Island nothing may scroll through. */}
+      <div className={cn("safe-top-pad bg-background", !scrolled && "opacity-0")} />
       <div
         className={cn(
-          "safe-top-pad bg-background transition-opacity duration-200",
+          "bg-background transition-opacity duration-200",
           showTitle ? "opacity-100" : "opacity-0"
         )}
         aria-hidden={!showTitle}

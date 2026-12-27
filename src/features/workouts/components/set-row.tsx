@@ -40,7 +40,7 @@ interface SetRowProps {
   /** Shown under inputs (last session reference). */
   previousHint?: string | null;
   /** A conservative, user-applied next-set recommendation. */
-  progressionSuggestion?: { hint: string; weight: number; reps: number } | null;
+  progressionSuggestion?: { weight: number; reps: number } | null;
   /** Online: merge server set into parent state without full reload */
   onMergeSet?: (set: WorkoutSetData) => void;
   /** Online: remove set from parent state after DELETE */
@@ -264,6 +264,8 @@ export const SetRow = memo(function SetRow({
     });
   }
   const numberFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+  const valuesOf = (w: number | null, r: number | null) =>
+    `${w != null ? numberFmt.format(w) : "–"} × ${r ?? "–"}`;
   const stepLabel = numberFmt.format(weightStep);
   const title = set.isWarmup ? t("workouts.warmupSet") : t("workouts.setLabel", { n: set.setNumber });
 
@@ -316,16 +318,29 @@ export const SetRow = memo(function SetRow({
   if (showToolbar) {
     const step = "flex h-12 flex-1 items-center justify-center gap-1 rounded-2xl bg-[var(--sys-fill)] text-[0.9375rem] font-semibold tabular-nums transition-colors active:bg-tone active:text-tone-ink";
     const target = parseLocaleDecimal(weight) ?? 0;
+    const copyable = !!prevSetValues && (prevSetValues.weight != null || prevSetValues.reps != null);
+    // Offered only when it says something else than the set above.
+    const suggested =
+      !!progressionSuggestion &&
+      !(
+        copyable &&
+        prevSetValues?.weight === progressionSuggestion.weight &&
+        prevSetValues?.reps === progressionSuggestion.reps
+      );
+    const shortcut =
+      "min-h-12 min-w-0 flex-1 rounded-2xl bg-[var(--sys-fill)] px-3 py-1.5 text-left text-[0.9375rem] leading-tight font-bold transition-colors active:bg-tone active:text-tone-ink";
     const perSide = isBarbell ? perSideSummary(target, isLb ? "LB" : "KG") : null;
     return (
-      <div className="page-in rounded-[24px] bg-raised p-4">
+      <div className="page-in rounded-[22px] bg-raised p-3 sm:p-4">
         <div className="flex h-9 items-center justify-between gap-2">
           <h4 className="text-lg font-bold tracking-tight">{title}</h4>
-          <span className="-mr-2">{deleteButton}</span>
+          <span className="-mr-1 flex min-w-0 items-center gap-1">
+            {previousHint ? <span className="truncate text-sm text-ink2">{previousHint}</span> : null}
+            {deleteButton}
+          </span>
         </div>
-        {previousHint ? <p className="text-sm text-ink2">{previousHint}</p> : null}
 
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-md">
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:max-w-md">
           <div>
             <label className="block rounded-[20px] border-2 border-transparent bg-card pt-2 pb-2.5 transition-colors focus-within:border-foreground">
               {weightInput("big-field")}
@@ -359,32 +374,32 @@ export const SetRow = memo(function SetRow({
         </div>
 
         {perSide ? (
-          <div className="mt-4 flex items-center gap-4">
-            <LoadedSide target={target} unit={isLb ? "LB" : "KG"} className="!h-14 w-36 shrink-0" />
+          <div className="mt-3 flex items-center gap-4">
+            <LoadedSide target={target} unit={isLb ? "LB" : "KG"} className="!h-12 w-32 shrink-0" />
             <p className="text-sm text-ink2 tabular-nums">{t("workouts.platesPerSide", { plates: perSide })}</p>
           </div>
         ) : null}
 
-        {(prevSetValues && (prevSetValues.weight != null || prevSetValues.reps != null)) || progressionSuggestion ? (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {prevSetValues && (prevSetValues.weight != null || prevSetValues.reps != null) ? (
-              <Button type="button" variant="outline" size="sm" className="h-10" onClick={copyPrevSet}>
-                {t("workouts.sameAsSet", {
-                  n: prevSetValues.setNumber,
-                  weight: prevSetValues.weight != null ? numberFmt.format(prevSetValues.weight) : "–",
-                  reps: prevSetValues.reps ?? "–",
-                })}
-              </Button>
+        {copyable || suggested ? (
+          <div className="mt-3 flex gap-2 sm:max-w-md">
+            {copyable && prevSetValues ? (
+              <button type="button" className={shortcut} onClick={copyPrevSet}>
+                <span className="block text-[0.8125rem] font-medium text-ink2">
+                  {t("workouts.sameAsSet", { n: prevSetValues.setNumber })}
+                </span>
+                {valuesOf(prevSetValues.weight, prevSetValues.reps)}
+              </button>
             ) : null}
-            {progressionSuggestion ? (
-              <Button type="button" variant="outline" size="sm" className="h-10" onClick={applyProgressionSuggestion}>
-                {progressionSuggestion.hint}
-              </Button>
+            {suggested && progressionSuggestion ? (
+              <button type="button" className={shortcut} onClick={applyProgressionSuggestion}>
+                <span className="block text-[0.8125rem] font-medium text-ink2">{t("workouts.suggestion")}</span>
+                {valuesOf(progressionSuggestion.weight, progressionSuggestion.reps)}
+              </button>
             ) : null}
           </div>
         ) : null}
 
-        <div className="mt-4 flex items-center gap-2 sm:max-w-md">
+        <div className="mt-3 flex items-center gap-1.5 sm:max-w-md">
           <span className="w-9 shrink-0 text-sm font-semibold text-ink2" title={t("workouts.rpeHint")}>
             {t("workouts.rpe")}
           </span>
@@ -407,7 +422,7 @@ export const SetRow = memo(function SetRow({
           onClick={() => saveSet(true)}
           disabled={!hasAnyValue}
           aria-label={t("workouts.completeSetAria", { n: set.setNumber })}
-          className="mt-4 flex h-16 w-full items-center justify-center gap-2 rounded-full bg-tone text-lg font-bold tracking-tight text-tone-ink transition-[transform,background-color,color] duration-200 active:scale-[0.98] disabled:bg-[var(--sys-fill)] disabled:text-ink3"
+          className="mt-3 flex h-15 w-full items-center justify-center gap-2 rounded-full bg-tone text-lg font-bold tracking-tight text-tone-ink transition-[transform,background-color,color] duration-200 active:scale-[0.98] disabled:bg-[var(--sys-fill)] disabled:text-ink3"
         >
           <Check className="h-6 w-6" strokeWidth={2.8} />
           {t("workouts.completeSet")}
@@ -480,7 +495,7 @@ export const SetRow = memo(function SetRow({
         ) : null}
       </div>
       {previousHint || (progressionSuggestion && !set.isCompleted && !disabled) ? (
-        <div className="flex flex-wrap items-center gap-x-4 pb-1.5 pl-12 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 pr-2 pb-1 pl-12 text-sm">
           {previousHint ? <span className="text-ink2">{previousHint}</span> : null}
           {progressionSuggestion && !set.isCompleted && !disabled ? (
             <button
@@ -488,7 +503,7 @@ export const SetRow = memo(function SetRow({
               onClick={applyProgressionSuggestion}
               className="min-h-9 font-semibold text-tone-text"
             >
-              {progressionSuggestion.hint}
+              {t("workouts.useSuggestion", { values: valuesOf(progressionSuggestion.weight, progressionSuggestion.reps) })}
             </button>
           ) : null}
         </div>
@@ -504,7 +519,6 @@ export const SetRow = memo(function SetRow({
   prev.set.isWarmup === next.set.isWarmup &&
   prev.disabled === next.disabled &&
   prev.previousHint === next.previousHint &&
-  prev.progressionSuggestion?.hint === next.progressionSuggestion?.hint &&
   prev.progressionSuggestion?.weight === next.progressionSuggestion?.weight &&
   prev.progressionSuggestion?.reps === next.progressionSuggestion?.reps &&
   prev.unlockCompleted === next.unlockCompleted &&

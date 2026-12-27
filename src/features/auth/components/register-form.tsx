@@ -114,7 +114,7 @@ export function RegisterForm() {
 
   return (
     <AuthFrame kind="register" title={t("auth.register.title")}>
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-5">
         {error && (
           <p
             id="register-error"
@@ -124,7 +124,7 @@ export function RegisterForm() {
             {error}
           </p>
         )}
-        <div className="space-y-2">
+        <div className="space-y-1.5 sm:space-y-2">
             <Label htmlFor="name">{t("auth.register.name")}</Label>
             <Input
               id="name"
@@ -134,7 +134,7 @@ export function RegisterForm() {
               autoComplete="name"
             />
           </div>
-        <div className="space-y-2">
+        <div className="space-y-1.5 sm:space-y-2">
             <Label htmlFor="email">{t("auth.register.email")}</Label>
             <Input
               id="email"
@@ -144,7 +144,7 @@ export function RegisterForm() {
               autoComplete="email"
             />
           </div>
-        <div className="space-y-2">
+        <div className="space-y-1.5 sm:space-y-2">
             <Label htmlFor="password">{t("auth.register.password")}</Label>
             <Input
               id="password"
@@ -156,7 +156,7 @@ export function RegisterForm() {
             />
             <p id="password-hint" className="text-sm text-ink2">{t("auth.register.passwordPlaceholder")}</p>
           </div>
-        <div className="space-y-2">
+        <div className="space-y-1.5 sm:space-y-2">
             <Label htmlFor="confirmPassword">{t("auth.register.confirmPassword")}</Label>
             <Input
               id="confirmPassword"

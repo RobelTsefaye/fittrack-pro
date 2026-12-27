@@ -97,7 +97,7 @@ export function ExerciseDetailView({ exerciseId, weightUnit }: ExerciseDetailVie
   if (loading) {
     return (
       <div className="space-y-4" aria-hidden>
-        <div className="skeleton -mx-2 h-[30rem] !rounded-[36px] lg:mx-0" />
+        <div className="skeleton h-[30rem] !rounded-[32px]" />
         <div className="skeleton h-72" />
       </div>
     );

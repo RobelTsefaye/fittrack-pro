@@ -24,7 +24,7 @@ export function WorkoutProgressBar({
   const setsOf = t("workouts.setsOf", { done: progress.completedSets, total: progress.totalSets });
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2 sm:space-y-3">
       <div
         role="progressbar"
         aria-valuemin={0}
@@ -33,7 +33,7 @@ export function WorkoutProgressBar({
         aria-valuetext={setsOf}
       >
         <BarbellSide
-          className="!h-20"
+          className="!h-13 sm:!h-20"
           plates={exercises.map((we) => {
             const working = we.sets.filter((s) => !s.isWarmup);
             const done = working.filter((s) => s.isCompleted).length;
@@ -47,7 +47,7 @@ export function WorkoutProgressBar({
           })}
         />
       </div>
-      <p className="text-[1.0625rem] font-semibold tabular-nums">
+      <p className="font-semibold sm:text-[1.0625rem] tabular-nums">
         {setsOf}
         {progress.volume > 0
           ? `, ${t("workouts.moved", { volume: `${Math.round(progress.volume).toLocaleString(locale)} ${weightLabel}` })}`

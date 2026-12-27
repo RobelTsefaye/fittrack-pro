@@ -38,6 +38,7 @@ export function AppShell({
                 {children}
               </div>
             </main>
+            <div aria-hidden className="dock-ground lg:hidden" />
             {/* A running session docks above the tab bar. */}
             <ActiveWorkoutBanner initialActive={initialActiveWorkout} />
             <CardioActiveBanner />

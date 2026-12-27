@@ -21,7 +21,7 @@ export function WeekStrip({ workouts }: { workouts: WorkoutListItemDTO[] }) {
   const de = locale === "de";
 
   return (
-    <section aria-label={t("workouts.week.title")} className="space-y-7">
+    <section aria-label={t("workouts.week.title")} className="space-y-4 lg:space-y-7">
       <div className="week">
         {week.days.map(({ date, workout }, i) => {
           const isToday = date.toDateString() === today;

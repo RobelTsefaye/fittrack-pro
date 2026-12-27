@@ -248,10 +248,10 @@ export function WorkoutHistoryList({ initialWorkouts = [] }: { initialWorkouts?:
   const groups = groupWorkouts(workouts);
 
   return (
-    <div className="space-y-10 lg:space-y-14">
+    <div className="space-y-6 lg:space-y-14">
       {loading && workouts.length === 0 ? (
         <div className="space-y-8" aria-hidden>
-          <div className="today skeleton !rounded-[36px]" />
+          <div className="today skeleton !rounded-[32px]" />
           <div className="skeleton h-24" />
         </div>
       ) : (

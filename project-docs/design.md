@@ -28,3 +28,10 @@ The interface is colourless iron. Colour only ever comes from a training, in the
 - The app icon is the brand mark on push red: `public/icons/app-icon.svg`, the PNGs and the iOS icon and splash are rendered from it.
 
 The Apple Watch app and the iOS widgets still use their own palette (`WatchTheme.swift`, see `apple-watch.md`).
+
+## Phone layout (reference: iPhone 15 Pro, 393 × 852)
+- One 16 px margin left and right for everything; colour fields have a 32 px radius and 16–20 px padding.
+- Bars dock at the bottom, 8 px apart: tab bar, running training (`.now-bar`), rest timer (`.rest-bar`). `--dock` is the height of the tab bar with its gap, `--docked` what sits above it; pages, full-height fields and `.dock-ground` (closes the page off behind the bars) use both.
+- Nothing scrolls through behind the clock and the Dynamic Island. Only the four tab pages show their name in the top bar once scrolled.
+- A running session keeps its clock in the top row on phones, so the first set is on screen when it opens.
+- The rest timer shows every control at once, in thumb reach; when the rest is over, one tap clears it.

@@ -230,15 +230,23 @@ html, body {
   padding-right: env(safe-area-inset-right, 0px);
 }
 /* ─── Room for the floating bars ─────────────────────────────────────────── */
-:root { --tab-bar-h: 84px; }
-.tab-bar-safe { padding-bottom: calc(var(--tab-bar-h) + max(0.75rem, env(safe-area-inset-bottom, 0px))); }
-/* A running training docks above the tab bar: the page gets that much longer. */
-.app-root:has(.now-bar) .tab-bar-safe {
-  padding-bottom: calc(var(--tab-bar-h) + 76px + max(0.75rem, env(safe-area-inset-bottom, 0px)));
+:root {
+  --tab-bar-h: 64px;
+  /* The bar floats just above the home indicator. */
+  --tab-gap: max(12px, calc(env(safe-area-inset-bottom, 0px) - 10px));
+  --dock: calc(var(--tab-bar-h) + var(--tab-gap));
 }
+/* What docks above it (a running training, the rest timer) makes every page that much longer. */
+.app-root { --docked: 0px; }
+.app-root:has(.now-bar) { --docked: 72px; }
+.app-root:has(.rest-bar) { --docked: 68px; }
+.app-root:has(.now-bar):has(.rest-bar) { --docked: 140px; }
+.tab-bar-safe { padding-bottom: calc(var(--dock) + var(--docked) + 16px); }
+/* Closes the page off behind the bars, from the middle of the topmost one down. */
+.dock-ground { position: fixed; inset: auto 0 0; z-index: 20; height: calc(var(--dock) + var(--docked) - 32px); background: var(--background); pointer-events: none; }
 @media (min-width: 1024px) {
   .tab-bar-safe { padding-bottom: 4rem; }
-  .app-root:has(.now-bar) .tab-bar-safe { padding-bottom: 8rem; }
+  .app-root:has(.now-bar) .tab-bar-safe, .app-root:has(.rest-bar) .tab-bar-safe { padding-bottom: 8rem; }
 }
 .main-scroll {
   -webkit-overflow-scrolling: touch;
@@ -280,7 +288,7 @@ input[type="number"].big-field { -moz-appearance: textfield; appearance: textfie
 .tabular-nums, [data-metric] { font-variant-numeric: normal; }
 
 .page-title {
-  font-size: clamp(2.5rem, 11.5vw, 4.25rem);
+  font-size: clamp(2.25rem, 9.8vw, 4.25rem);
   font-weight: 800;
   font-stretch: 125%;
   letter-spacing: -0.04em;
@@ -373,7 +381,7 @@ input[type="number"].big-field { -moz-appearance: textfield; appearance: textfie
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 36px;
+  border-radius: 32px;
   background: var(--tone);
   color: var(--tone-ink);
 }
@@ -398,13 +406,13 @@ input[type="number"].big-field { -moz-appearance: textfield; appearance: textfie
 
 /* ─── Today: the opening screen ──────────────────────────────────────────── */
 .today {
-  margin-inline: -8px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  height: clamp(480px, calc(100dvh - var(--tab-bar-h) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 136px), 700px);
-  padding: 22px 20px 20px;
+  /* What is left once the week below it has its place above the tab bar. */
+  height: clamp(380px, calc(100dvh - var(--dock) - env(safe-area-inset-top, 0px) - 218px), 700px);
+  padding: 20px 16px 16px;
 }
-.today .barbell-scene { position: absolute; inset: 24% 0 74px; z-index: -1; }
+.today .barbell-scene { grid-row: 2; min-height: 0; margin-inline: -16px; }
 .today-foot { grid-row: 3; display: flex; align-items: center; gap: 10px; }
 .today-foot .field-btn { height: 60px; font-size: 17px; }
 .today-foot .field-btn[data-main] { flex: 1; }
@@ -412,11 +420,10 @@ input[type="number"].big-field { -moz-appearance: textfield; appearance: textfie
 @media (min-width: 768px) {
   .today { height: clamp(440px, 60dvh, 600px); padding: 36px 40px; }
   .today .fit-title { max-width: 56%; }
-  .today .barbell-scene { inset: 0 0 0 34%; mask-image: linear-gradient(90deg, transparent, #000 9%); }
+  .today .barbell-scene { position: absolute; z-index: -1; margin: 0; inset: 0 0 0 34%; mask-image: linear-gradient(90deg, transparent, #000 9%); }
   .today-foot { justify-self: start; }
   .today-foot .field-btn[data-main] { min-width: 220px; }
 }
-@media (min-width: 1024px) { .today { margin-inline: 0; } }
 
 .barbell-scene { opacity: 0; transition: opacity 420ms var(--ease-out); }
 .barbell-scene[data-ready] { opacity: 1; }
@@ -434,7 +441,7 @@ input[type="number"].big-field { -moz-appearance: textfield; appearance: textfie
   to   { transform: none; opacity: 1; }
 }
 .week-line {
-  font-size: clamp(1.5rem, 6.6vw, 2.25rem);
+  font-size: clamp(1.25rem, 5.4vw, 2.25rem);
   font-weight: 700;
   font-stretch: 112%;
   letter-spacing: -0.035em;
@@ -510,7 +517,7 @@ input[type="number"].big-field { -moz-appearance: textfield; appearance: textfie
 /* ─── A running training, docked above the tab bar ───────────────────────── */
 .now-bar {
   position: fixed; z-index: 30; left: 12px; right: 12px;
-  bottom: calc(var(--tab-bar-h) + max(4px, env(safe-area-inset-bottom, 0px)));
+  bottom: calc(var(--dock) + 8px);
   display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 18px 0 10px; border-radius: 32px;
   background: var(--tone); color: var(--tone-ink);
   box-shadow: 0 18px 36px -18px rgb(0 0 0 / 60%);
@@ -521,6 +528,25 @@ input[type="number"].big-field { -moz-appearance: textfield; appearance: textfie
 .now-bar .spin { animation: spin 7s linear infinite; }
 @media (min-width: 1024px) { .now-bar { left: auto; right: 32px; bottom: 28px; min-width: 340px; } }
 @keyframes dock { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ─── The rest between two sets, docked in thumb reach ───────────────────── */
+.rest-bar {
+  position: fixed; z-index: 40; left: 12px; right: 12px; bottom: calc(var(--dock) + 8px);
+  display: flex; align-items: center; gap: 6px; height: 60px; padding: 0 8px; border-radius: 30px;
+  background: var(--primary); color: var(--primary-foreground);
+  box-shadow: 0 18px 36px -18px rgb(0 0 0 / 60%);
+  animation: dock 420ms var(--ease-out) both;
+}
+.app-root:has(.now-bar) .rest-bar { bottom: calc(var(--dock) + 80px); }
+.rest-bar > button { height: 44px; }
+.rest-btn {
+  flex: none; display: grid; place-items: center; width: 48px; border-radius: 99px;
+  background: color-mix(in srgb, currentColor 11%, transparent); font-size: 15px; font-weight: 700;
+}
+.rest-btn:disabled { opacity: 0.4; }
+.rest-bar :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+@media (min-width: 640px) { .rest-bar { left: 50%; right: auto; width: 380px; margin-left: -190px; } }
+@media (min-width: 1024px) { .rest-bar, .app-root:has(.now-bar) .rest-bar { bottom: 28px; } }
 
 /* ─── Tab bar ────────────────────────────────────────────────────────────── */
 .tab-bar {
@@ -561,12 +587,12 @@ input[type="number"].big-field { -moz-appearance: textfield; appearance: textfie
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-title, .fit-title > span, .page-in, .stagger-children > *, .week svg, .barbell-plate, .now-bar { animation: fade-in 200ms ease both !important; }
+  .page-title, .fit-title > span, .page-in, .stagger-children > *, .week svg, .barbell-plate, .now-bar, .rest-bar { animation: fade-in 200ms ease both !important; }
   .now-bar .spin, .set-done::before { animation: none !important; }
 }
 
 /* ─── A plan: its days as a stack of colour ──────────────────────────────── */
-.bands { overflow: hidden; border-radius: 36px; }
+.bands { overflow: hidden; border-radius: 32px; }
 .band {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   min-height: 104px; padding: 16px 24px; background: var(--tone); color: var(--tone-ink);
@@ -625,7 +651,7 @@ input[type="number"].big-field { -moz-appearance: textfield; appearance: textfie
 .choice { display: flex; gap: 6px; }
 .choice-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .choice > button, .day-toggles > button {
-  flex: 1; min-width: 0; height: 52px; padding: 0 8px; border-radius: 18px;
+  flex: 1; min-width: 0; height: 50px; padding: 0 8px; border-radius: 18px;
   background: var(--card); color: var(--sys-label2); font-weight: 600;
   transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out), border-radius 320ms var(--ease-out);
 }
@@ -644,7 +670,7 @@ input[type="number"].big-field { -moz-appearance: textfield; appearance: textfie
 /* ─── A blank training ───────────────────────────────────────────────────── */
 .new-workout {
   display: flex; flex-direction: column; flex: 1; justify-content: flex-end;
-  min-height: 300px; max-height: 460px; margin-top: 16px; padding: 24px;
+  min-height: 220px; max-height: min(460px, 38dvh); margin-top: 16px; padding: 20px;
   transition: background-color 420ms var(--ease-out);
 }
 .new-workout-plate { position: absolute; z-index: -1; right: -22%; top: -16%; width: 78%; max-width: 420px; height: auto; opacity: 0.14; }
@@ -652,12 +678,11 @@ input[type="number"].big-field { -moz-appearance: textfield; appearance: textfie
 /* ─── Cardio ─────────────────────────────────────────────────────────────── */
 .cardio-band:nth-child(even) { background: color-mix(in oklab, var(--tone) 88%, black); }
 .cardio-live {
-  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; margin-inline: -8px; padding: 22px 20px 20px;
-  min-height: max(520px, calc(100dvh - var(--tab-bar-h) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 40px));
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 20px 16px 16px;
+  min-height: max(520px, calc(100dvh - var(--dock) - var(--docked, 0px) - env(safe-area-inset-top, 0px) - 26px));
   transition: background-color 900ms var(--ease-out);
 }
-.app-root:has(.now-bar) .cardio-live { min-height: max(520px, calc(100dvh - var(--tab-bar-h) - 76px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 40px)); }
-@media (min-width: 1024px) { .cardio-live { margin-inline: 0; padding: 36px 40px; min-height: calc(100dvh - 9rem); } }
+@media (min-width: 1024px) { .cardio-live { padding: 36px 40px; min-height: calc(100dvh - 9rem); } }
 .cardio-figure {
   font-size: min(44vh, calc(100vw / (var(--len) * 0.78 + 0.5)), 26rem);
   font-weight: 800; font-stretch: 125%; letter-spacing: -0.06em; line-height: 0.86; padding-bottom: 0.08em;
@@ -671,28 +696,34 @@ input[type="number"].big-field { -moz-appearance: textfield; appearance: textfie
 
 /* ─── Logged out: login, registration, landing page ──────────────────────── */
 .auth {
-  display: grid; min-height: 100dvh; padding: 10px; gap: 28px; grid-template-rows: minmax(300px, 44dvh) auto;
-  padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  display: grid; min-height: 100dvh; padding: 10px; gap: 24px; grid-template-rows: minmax(210px, 1fr) auto;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
 }
 .auth-field { padding: 22px 20px; }
 .auth-field .barbell-scene { position: absolute; inset: 40% 0 -6%; z-index: -1; }
+/* Four fields need the room: the first plate moves up beside the title. */
+.auth-field[data-kind="register"] { display: flex; flex-direction: column; justify-content: space-between; }
+.auth-field[data-kind="register"] .barbell-scene { inset: -4% -4% 36% 46%; }
 .auth-form { width: 100%; max-width: 26rem; margin-inline: auto; padding-inline: 10px; }
 @media (min-width: 1024px) {
   .auth { grid-template: minmax(0, 1fr) / minmax(0, 1.35fr) minmax(0, 1fr); padding: 16px; gap: 16px; }
   .auth-field { padding: 36px 40px; }
-  .auth-field .barbell-scene { inset: 28% 0 0; }
+  .auth-field[data-kind="register"] { display: block; }
+  .auth-field .barbell-scene, .auth-field[data-kind="register"] .barbell-scene { inset: 28% 0 0; }
   .auth-form { align-self: center; }
 }
 .landing { padding: 10px; padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+/* Nothing scrolls through behind the clock and the Dynamic Island. */
+.landing::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 10; height: env(safe-area-inset-top, 0px); background: var(--background); }
 .landing-hero {
-  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: calc(100dvh - 20px); padding: 18px 20px 20px;
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: calc(100dvh - 20px - env(safe-area-inset-top, 0px) - max(0px, env(safe-area-inset-bottom, 0px) - 6px)); padding: 16px;
   transition: background-color 520ms var(--ease-out), color 200ms;
 }
 .landing-copy { margin-top: 26px; }
 .landing-hero .barbell-scene { position: absolute; inset: 36% 0 150px; z-index: -1; }
 .landing-foot { grid-row: 4; display: grid; gap: 12px; }
-.landing-picks { display: flex; gap: 6px; overflow-x: auto; margin-inline: -20px; padding: 4px 20px; scrollbar-width: none; }
-.landing-picks::-webkit-scrollbar { display: none; }
+.landing-picks { display: flex; gap: 6px; }
+.landing-picks .field-btn { flex: 1 1 auto; padding-inline: 6px; font-size: 14px; }
 .landing-foot .field-btn[data-main] { height: 60px; font-size: 17px; padding-inline: 32px; }
 .landing-grid { display: grid; gap: 10px; margin-top: 10px; }
 .landing-statement { display: flex; flex-direction: column; min-height: 380px; padding: 28px 24px; }
@@ -702,6 +733,7 @@ input[type="number"].big-field { -moz-appearance: textfield; appearance: textfie
   .landing-hero { min-height: calc(100dvh - 32px); padding: 28px 40px 40px; }
   .landing-hero .barbell-scene { inset: 14% -4% 4% 42%; mask-image: linear-gradient(90deg, transparent, #000 9%); }
   .landing-copy { max-width: 62%; margin-top: 6dvh; }
+  .landing-picks .field-btn { flex: none; padding-inline: 18px; font-size: 15px; }
   .landing-foot { display: flex; align-items: center; justify-content: space-between; }
   .landing-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
   .landing-statement { min-height: 480px; padding: 40px; }

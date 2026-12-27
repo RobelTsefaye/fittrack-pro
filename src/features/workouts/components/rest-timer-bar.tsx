@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { ChevronUp, Minus, Pause, Play, Plus, SkipForward } from "lucide-react";
+import { Pause, Play, X } from "lucide-react";
 import type { RestTimerApi } from "../rest-timer-context";
 import { useI18n } from "@/lib/i18n-provider";
 import { cn } from "@/lib/utils";
@@ -12,8 +10,6 @@ interface RestTimerBarProps {
 }
 
 const STEP = 10;
-/** Expanded controls collapse on their own so they don't sit over the header. */
-const AUTO_COLLAPSE_MS = 5000;
 const RING_RADIUS = 13;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
@@ -38,132 +34,60 @@ function ProgressRing({ progress }: { progress: number }) {
 }
 
 /**
- * Floating "Dynamic Island" rest timer. Collapsed it is a slim pill (ring +
- * countdown) that leaves the workout visible; tapping it reveals the
- * controls.
+ * The rest between two sets: a bar docked above the tab bar, in thumb reach, with
+ * every control one tap away. When the rest is over, one tap clears it.
  */
 export function RestTimerBar({ timer }: RestTimerBarProps) {
-  // Mount the pill only while a rest is active so its expanded state resets
-  // for every new rest.
-  if (!timer.isRestActive) return null;
-  return <RestTimerPill timer={timer} />;
-}
-
-function RestTimerPill({ timer }: RestTimerBarProps) {
   const { t } = useI18n();
-  const [expanded, setExpanded] = useState(false);
-
-  useEffect(() => {
-    if (!expanded) return;
-    const id = window.setTimeout(() => setExpanded(false), AUTO_COLLAPSE_MS);
-    return () => window.clearTimeout(id);
-  }, [expanded]);
+  if (!timer.isRestActive) return null;
 
   const minutes = Math.floor(timer.remaining / 60);
   const seconds = timer.remaining % 60;
   const display = `${minutes}:${String(seconds).padStart(2, "0")}`;
-  const done = timer.remaining === 0;
-  const canTick = !done;
 
-  const controlClass =
-    "h-11 flex-1 gap-1 bg-white/10 px-3 text-[0.9375rem] text-current hover:bg-white/15 hover:text-current";
-
-  return (
-    <div
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-3"
-      style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top, 0px))" }}
-      role="status"
-      aria-live="polite"
-    >
-      {/* Dark capsule regardless of app theme so it reads as a native notch.
-       *  The full-width wrapper is pointer-events-none so its empty edges
-       *  never swallow taps on content underneath. */}
-      <div
-        className={cn(
-          "pointer-events-auto overflow-hidden rounded-[28px] shadow-[var(--bar-shadow)] ring-1 ring-white/12 transition-colors duration-300 animate-in fade-in-0 slide-in-from-top-6 [animation-timing-function:var(--ease-out)]",
-          expanded && "w-[min(100%,22rem)]",
-          done ? "bg-white text-[#0b0c0f]" : "bg-[#0b0c0f] text-white"
-        )}
-      >
+  if (timer.remaining === 0) {
+    return (
+      <div className="rest-bar" role="status">
         <button
           type="button"
-          onClick={() => {
-            // Rest is over: one tap clears the pill.
-            if (done) timer.stop();
-            else setExpanded((v) => !v);
-          }}
-          aria-expanded={expanded}
-          aria-label={done ? t("workouts.restTimerDismiss") : t("workouts.restTimerTitle")}
-          className="flex w-full items-center gap-2 py-1.5 pl-1.5 pr-4 text-left"
+          onClick={timer.stop}
+          aria-label={t("workouts.restTimerDismiss")}
+          className="flex flex-1 items-center gap-3 rounded-full pr-3 text-left"
         >
-          <ProgressRing progress={done ? 100 : timer.progress} />
-          {expanded ? (
-            <span className="flex-1 truncate text-sm font-medium opacity-70">
-              {t("workouts.restTimerTitle")}
-            </span>
-          ) : null}
-          <span
-            className={cn(
-              "font-display text-xl leading-none font-bold",
-              !timer.isRunning && canTick && "opacity-60"
-            )}
-          >
-            {done ? t("workouts.restDone") : display}
-          </span>
-          {expanded ? <ChevronUp className="h-4 w-4 opacity-60" /> : null}
+          <ProgressRing progress={100} />
+          <span className="font-display flex-1 text-xl font-extrabold">{t("workouts.restDone")}</span>
+          <X className="h-5 w-5" />
         </button>
-
-        {expanded ? (
-          <div className="flex items-center justify-between gap-1 px-2 pb-2">
-            <Button
-              size="xs"
-              variant="ghost"
-              className={controlClass}
-              onClick={() => timer.adjustTime(-STEP)}
-              disabled={!canTick}
-              aria-label={t("workouts.restTimerSkipForward")}
-            >
-              <Minus className="h-3.5 w-3.5" />
-              {STEP}s
-            </Button>
-            <Button
-              size="xs"
-              variant="ghost"
-              className={controlClass}
-              onClick={() => timer.adjustTime(STEP)}
-              aria-label={t("workouts.restTimerRewind")}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {STEP}s
-            </Button>
-            {canTick ? (
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                className="size-11 bg-white/10 text-current hover:bg-white/15 hover:text-current"
-                onClick={timer.isRunning ? timer.pause : timer.resume}
-                aria-label={
-                  timer.isRunning ? t("workouts.restTimerPause") : t("workouts.restTimerResume")
-                }
-              >
-                {timer.isRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-              </Button>
-            ) : null}
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              className="size-11 bg-white/10 text-current hover:bg-white/15 hover:text-current"
-              onClick={() => {
-                setExpanded(false);
-                timer.stop();
-              }}
-              aria-label={t("workouts.restTimerDismiss")}
-            >
-              <SkipForward className="h-4 w-4" />
-            </Button>
-          </div>
-        ) : null}
       </div>
+    );
+  }
+
+  return (
+    <div className="rest-bar" role="group" aria-label={t("workouts.restTimerTitle")}>
+      <ProgressRing progress={timer.progress} />
+      <span
+        role="timer"
+        className={cn("font-display min-w-0 flex-1 text-2xl leading-none font-extrabold", !timer.isRunning && "opacity-60")}
+      >
+        {display}
+      </span>
+      <button type="button" className="rest-btn" onClick={() => timer.adjustTime(-STEP)} aria-label={t("workouts.restTimerSkipForward")}>
+        −{STEP}
+      </button>
+      <button type="button" className="rest-btn" onClick={() => timer.adjustTime(STEP)} aria-label={t("workouts.restTimerRewind")}>
+        +{STEP}
+      </button>
+      <button
+        type="button"
+        className="rest-btn"
+        onClick={timer.isRunning ? timer.pause : timer.resume}
+        aria-label={timer.isRunning ? t("workouts.restTimerPause") : t("workouts.restTimerResume")}
+      >
+        {timer.isRunning ? <Pause className="h-5 w-5" fill="currentColor" /> : <Play className="h-5 w-5" fill="currentColor" />}
+      </button>
+      <button type="button" className="rest-btn" onClick={timer.stop} aria-label={t("workouts.restTimerDismiss")}>
+        <X className="h-5 w-5" />
+      </button>
     </div>
   );
 }

@@ -38,7 +38,7 @@ export function AuthFrame({
   const { tone, plates, next } = LOOK[kind];
   return (
     <main className="auth">
-      <section className="field auth-field" style={toneVars(tone)}>
+      <section className="field auth-field" data-kind={kind} style={toneVars(tone)}>
         <Link href="/" className="flex w-fit items-center gap-2.5">
           <BrandMark className="h-8 w-8" />
           <span className="text-lg font-bold tracking-tight">{APP_NAME}</span>

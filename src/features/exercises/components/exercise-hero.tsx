@@ -38,28 +38,28 @@ export function ExerciseHero({
   const est = bestPr?.estimated1RM ?? null;
 
   return (
-    <header className="field -mx-2 p-5 sm:p-8 lg:mx-0 lg:p-10" style={toneVars(muscleTone(muscleGroup))}>
-      {actions ? <div className="mb-6 flex items-center justify-between gap-3">{actions}</div> : null}
+    <header className="field p-4 sm:p-8 lg:p-10" style={toneVars(muscleTone(muscleGroup))}>
+      {actions ? <div className="mb-4 flex sm:mb-6 items-center justify-between gap-3">{actions}</div> : null}
       <FitTitle as={as ?? "h1"} max={112}>{name}</FitTitle>
       <p className="mt-2 text-[1.0625rem] font-semibold">
         {muscleGroupLabel(t, muscleGroup)}, {equipmentLabel(t, equipment)}
         {note ? <span className="block">{note}</span> : null}
       </p>
 
-      <div className="mt-8 grid items-end gap-x-10 gap-y-6 lg:mt-12 lg:grid-cols-[auto_minmax(0,1fr)]">
+      <div className="mt-5 grid items-end gap-x-10 gap-y-5 sm:mt-8 lg:mt-12 lg:grid-cols-[auto_minmax(0,1fr)]">
         {est != null && bestPr ? (
           <div>
-            <p className="font-display text-7xl leading-[0.9] font-extrabold sm:text-8xl">
+            <p className="font-display text-6xl leading-[0.9] font-extrabold sm:text-8xl">
               <CountUp value={Math.round(est)} />
               <span className="ml-1.5 text-3xl">{unit}</span>
             </p>
-            <p className="mt-3 font-semibold">{t("exercises.tableEst1rm")}</p>
+            <p className="mt-2 font-semibold">{t("exercises.tableEst1rm")}</p>
             <p className="font-semibold">
               {t("exercises.bestSet")}: {bestPr.weight.toLocaleString(locale)} {unit} × {bestPr.reps},{" "}
               {new Date(bestPr.achievedAt).toLocaleDateString(locale === "de" ? "de-DE" : "en-US", { dateStyle: "medium" })}
             </p>
             {equipment === "BARBELL" ? (
-              <LoadedSide target={bestPr.weight} unit={weightUnit} className="loaded-on-field mt-4 w-60" />
+              <LoadedSide target={bestPr.weight} unit={weightUnit} className="loaded-on-field mt-3 !h-14 w-60" />
             ) : null}
           </div>
         ) : (

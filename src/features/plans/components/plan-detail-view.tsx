@@ -285,7 +285,7 @@ function SortableSessionCard({
   const byId = new Map(s.exercises.map((p) => [p.id, p]));
 
   return (
-    <li ref={setNodeRef} style={style} className="overflow-hidden rounded-[36px] bg-card">
+    <li ref={setNodeRef} style={style} className="overflow-hidden rounded-[32px] bg-card">
       <div className="field !rounded-none p-5 sm:p-8" style={toneVars(splitTone(s.name))}>
         <div className="flex items-start gap-2">
           <button
@@ -767,7 +767,7 @@ export function PlanDetailView({ planId }: PlanDetailViewProps) {
     return (
       <div className="space-y-6" aria-hidden>
         <div className="skeleton h-14 w-3/4" />
-        <div className="skeleton -mx-2 h-96 !rounded-[36px] lg:mx-0" />
+        <div className="skeleton h-96 !rounded-[32px]" />
       </div>
     );
   }
@@ -830,7 +830,7 @@ export function PlanDetailView({ planId }: PlanDetailViewProps) {
           onDragEnd={handleSessionDragEnd}
         >
           <SortableContext items={sessionIds} strategy={verticalListSortingStrategy}>
-            <ul className="-mx-2 space-y-4 lg:mx-0">
+            <ul className="space-y-4">
               {orderedSessions.map((s) => (
                 <SortableSessionCard
                   key={s.id}

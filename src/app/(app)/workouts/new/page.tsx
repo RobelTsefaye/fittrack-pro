@@ -193,7 +193,7 @@ export default function NewWorkoutPage() {
   return (
     <form
       onSubmit={handleStart}
-      className="flex min-h-[calc(100dvh-var(--tab-bar-h)-9rem)] max-w-2xl flex-col"
+      className="flex min-h-[calc(100dvh-var(--dock)-var(--docked)-env(safe-area-inset-top,0px)-26px)] max-w-2xl flex-col"
     >
       <BackButton href={ROUTES.workouts} />
       <h1 className="section-title">{t("workouts.newTitle")}</h1>

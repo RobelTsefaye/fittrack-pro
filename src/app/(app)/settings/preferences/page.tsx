@@ -47,7 +47,7 @@ export default function PreferencesPage() {
   return (
     <RequireAuth>
       <BackButton href="/settings" />
-      <div className="max-w-2xl space-y-8">
+      <div className="max-w-2xl space-y-5 sm:space-y-8">
         <h1 className="page-title">{t("settings.preferences")}</h1>
         <Choice
           label={t("settings.language")}
@@ -81,7 +81,7 @@ export default function PreferencesPage() {
           <label htmlFor="settings-rest" className="font-semibold">
             {t("settings.restTimer")}
           </label>
-          <div className="mt-2.5 flex items-center gap-3 rounded-[28px] bg-card p-3">
+          <div className="mt-2 flex items-center gap-3 rounded-[24px] bg-card p-2">
             <Button
               type="button"
               variant="outline"

@@ -104,7 +104,7 @@ export function PlansList() {
   }
 
   return (
-    <div className="space-y-8 lg:space-y-12">
+    <div className="space-y-6 lg:space-y-12">
       <div className="flex items-end justify-between gap-4">
         <h1 className="page-title">{t("plans.title")}</h1>
         <Button size="icon-lg" onClick={() => setDialogOpen(true)} aria-label={t("plans.newPlan")} title={t("plans.newPlan")}>
@@ -113,7 +113,7 @@ export function PlansList() {
       </div>
 
       {loading ? (
-        <div className="skeleton -mx-2 h-80 !rounded-[36px] lg:mx-0" aria-hidden />
+        <div className="skeleton h-80 !rounded-[32px]" aria-hidden />
       ) : loadError ? (
         <div className="space-y-5">
           <p className="section-title max-w-md">{t("common.loadFailed")}</p>
@@ -136,13 +136,13 @@ export function PlansList() {
             <li key={p.id}>
               {/* The plan's days, stacked: the week's colours at a glance. */}
               <Link href={planHref(p.id)} className="group block">
-                <h2 className="flex items-center gap-2 px-1 text-2xl font-bold tracking-tight">
+                <h2 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
                   <span className="min-w-0 truncate">{p.name}</span>
                   <ArrowRight className="h-6 w-6 shrink-0 text-ink3 transition-transform duration-300 ease-[var(--ease-out)] group-hover:translate-x-1.5" />
                 </h2>
-                {p.description ? <p className="mt-1 line-clamp-2 px-1 text-ink2">{p.description}</p> : null}
+                {p.description ? <p className="mt-1 line-clamp-2 text-ink2">{p.description}</p> : null}
                 {p.sessions?.length ? (
-                  <div className="bands -mx-2 mt-4 lg:mx-0">
+                  <div className="bands mt-4">
                     {p.sessions.map((s, i) => {
                       const tone = splitTone(s.name);
                       return (
