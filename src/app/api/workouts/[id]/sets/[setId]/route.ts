@@ -37,10 +37,7 @@ export const PATCH = withApi(async function PATCH(
   const parsed = updateSetSchema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0].message },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
   }
 
   const { completedAt: doneAt, ...changes } = parsed.data;
@@ -53,28 +50,34 @@ export const PATCH = withApi(async function PATCH(
     updateData.completedAt = null;
   }
 
-  const set = await prisma.set.update({
-    where: { id: setId },
-    data: updateData,
-  });
-
-  // A newly-completed set starts a fresh rest period — any +/-15s nudge
-  // carried over from the *previous* period (phone bar, Live Activity, or
-  // Watch) would otherwise silently apply to this new one too.
-  if (parsed.data.isCompleted === true && !existing.isCompleted) {
-    await prisma.workout.update({
-      where: { id: workoutId },
-      data: { restTimerAdjustSeconds: 0 },
+  // FT-ERR-02: set update, rest-timer reset and PR reconciliation commit
+  // together or not at all (a failure in the PR step used to leave the set
+  // saved, the old record deleted and the client with a 500).
+  const { set, personalRecord } = await prisma.$transaction(async (tx) => {
+    const set = await tx.set.update({
+      where: { id: setId },
+      data: updateData,
     });
-  }
 
-  // Edits, also in past sessions, can create, move or remove records.
-  let personalRecord = false;
-  if (existing.isCompleted || set.isCompleted || existing.workoutExercise.workout.completedAt) {
-    const records = await syncPersonalRecords(userId, existing.workoutExercise.exerciseId);
-    personalRecord =
-      set.isCompleted && celebratedRecords(records, workoutId).some((r) => r.setId === set.id);
-  }
+    // A newly-completed set starts a fresh rest period — any +/-15s nudge
+    // carried over from the *previous* period (phone bar, Live Activity, or
+    // Watch) would otherwise silently apply to this new one too.
+    if (parsed.data.isCompleted === true && !existing.isCompleted) {
+      await tx.workout.update({
+        where: { id: workoutId },
+        data: { restTimerAdjustSeconds: 0 },
+      });
+    }
+
+    // Edits, also in past sessions, can create, move or remove records.
+    let personalRecord = false;
+    if (existing.isCompleted || set.isCompleted || existing.workoutExercise.workout.completedAt) {
+      const records = await syncPersonalRecords(userId, existing.workoutExercise.exerciseId, tx);
+      personalRecord =
+        set.isCompleted && celebratedRecords(records, workoutId).some((r) => r.setId === set.id);
+    }
+    return { set, personalRecord };
+  });
 
   return NextResponse.json({ data: set, personalRecord });
 });
@@ -102,8 +105,12 @@ export const DELETE = withApi(async function DELETE(
     return NextResponse.json({ error: "Set not found" }, { status: 404 });
   }
 
-  await prisma.set.delete({ where: { id: setId } });
-  if (existing.personalRecord) await syncPersonalRecords(userId, existing.personalRecord.exerciseId);
+  await prisma.$transaction(async (tx) => {
+    await tx.set.delete({ where: { id: setId } });
+    if (existing.personalRecord) {
+      await syncPersonalRecords(userId, existing.personalRecord.exerciseId, tx);
+    }
+  });
 
   return NextResponse.json({ success: true });
 });

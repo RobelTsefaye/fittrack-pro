@@ -21,11 +21,16 @@ const nextConfig: NextConfig = {
   ...(process.env.NODE_ENV === "development" && {
     allowedDevOrigins: ["192.168.2.45"],
   }),
-  ...(isNativeBuild && { output: "export" }),
-  // The native export gets its own build directory: with the default `.next` it overwrote the
-  // production build (no API routes!) under a running `next start` (self-hosting on the Mac), so every
-  // /api/* answered 404 until the next normal build. The static export itself still goes to `out/`.
-  distDir: isNativeBuild ? ".next-native" : ".next",
+  // Own tsconfig: the generated route types in `.next-web` point at the API routes this build moves aside.
+  ...(isNativeBuild && {
+    output: "export",
+    typescript: { tsconfigPath: "tsconfig.native.json" },
+  }),
+  // Server build and native export must not share a directory: `next start` reads its build while it
+  // runs. With `output: "export"`, Next ALWAYS builds in `.next` (`distDir` then only names the export
+  // folder), so it is the server build that has to live elsewhere. Otherwise every `/api/*` of the
+  // self-hosted app answers 404 after `npm run build:native`.
+  distDir: isNativeBuild ? ".next-native" : ".next-web",
 };
 
 export default nextConfig;

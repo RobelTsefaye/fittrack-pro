@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { addExerciseToWorkoutSchema } from "@/features/workouts/schemas";
+import { findExerciseVisibleToUser } from "@/features/exercises/history-core";
 import { readJsonBody, requireUserId, withApi } from "@/lib/api/route-handler";
 
 export const POST = withApi(async function POST(
@@ -30,6 +31,11 @@ export const POST = withApi(async function POST(
       { error: parsed.error.issues[0].message },
       { status: 400 }
     );
+  }
+
+  const exercise = await findExerciseVisibleToUser(parsed.data.exerciseId, userId);
+  if (!exercise) {
+    return NextResponse.json({ error: "Exercise not found" }, { status: 404 });
   }
 
   // Get the next order number

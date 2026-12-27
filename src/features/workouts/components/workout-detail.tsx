@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/dialog";
 import { ROUTES, exercisePath, DEFAULT_REST_TIMER, WARMUP_REST_SECONDS } from "@/lib/constants";
 import { workoutHref } from "@/lib/workout-href";
+import { createGuardedPoll } from "@/lib/guarded-poll";
 import type { ExerciseHistory, PreviousLogEntry, PreviousSetEntry } from "@/features/workouts/previous-logs-types";
 import type { CoachReason, WeightUnit } from "@/features/workouts/progression";
 import {
@@ -59,6 +60,7 @@ import {
 } from "@/lib/offline/screen-caches";
 import { ExercisePickerDialog, type ExercisePickerExercise } from "./exercise-picker-dialog";
 import { SetRow } from "./set-row";
+import { CREATE_WRITE, writeOrQueue } from "@/lib/offline/write-or-queue";
 import { useRestTimerActions } from "../rest-timer-context";
 import { useWorkoutTimer } from "../hooks/use-workout-timer";
 import { sortSetsForDisplay } from "../set-sort";
@@ -433,6 +435,14 @@ const SortableExerciseCard = memo(function SortableExerciseCard({
                     }
                   : undefined
               }
+              queueFallback={
+                !useLocalWrites && isActive
+                  ? {
+                      patchSet: (body, complete) => patchSetOffline(set.id, body, complete),
+                      deleteSet: () => deleteSetOffline(set.id),
+                    }
+                  : undefined
+              }
             />
             );
           })}
@@ -780,8 +790,9 @@ export function WorkoutDetail({
     };
   }, []);
 
-  const loadWorkout = useCallback(async (opts?: { silent?: boolean }) => {
+  const loadWorkout = useCallback(async (opts?: { silent?: boolean; signal?: AbortSignal }) => {
     const silent = opts?.silent ?? false;
+    const signal = opts?.signal;
     if (!silent) setLoading(true);
     setError(null);
 
@@ -830,7 +841,7 @@ export function WorkoutDetail({
       }
 
       try {
-        const res = await fetch(`/api/workouts/${workoutId}`, { credentials: "include" });
+        const res = await fetch(`/api/workouts/${workoutId}`, { credentials: "include", signal });
         if (isStale()) return;
         if (res.status === 404) {
           // A Watch-offline workout whose local UUID just replayed to a new
@@ -872,7 +883,7 @@ export function WorkoutDetail({
               }
               await new Promise((resolve) => setTimeout(resolve, 600));
               if (isStale()) return;
-              const retry = await fetch(`/api/workouts/${workoutId}`, { credentials: "include" });
+              const retry = await fetch(`/api/workouts/${workoutId}`, { credentials: "include", signal });
               if (isStale()) return;
               if (retry.ok) {
                 const j = (await retry.json()) as { data: WorkoutData };
@@ -926,6 +937,8 @@ export function WorkoutDetail({
         setOfflineOriginSession(false);
         setPendingQueue(false);
       } catch {
+        // Poll aborted by its timeout: not an error, keep the current state.
+        if (signal?.aborted) return;
         const snap = await loadWorkoutSnapshot(workoutId);
         if (isStale()) return;
         if (snap) {
@@ -1061,9 +1074,12 @@ export function WorkoutDetail({
       next = patchSetInWorkout(prev, setId, merged, complete);
       return next;
     });
-    if (next) {
-      await persistLocal(next, { t: "patch_set", clientSetId: setId, body: merged });
-    }
+    // The updater above may run lazily; never skip the enqueue because of
+    // that (a skipped op would be lost silently) — fall back to the current
+    // render's workout for the snapshot.
+    const snapshot: WorkoutData =
+      (next as WorkoutData | null) ?? patchSetInWorkout(workout, setId, merged, complete);
+    await persistLocal(snapshot, { t: "patch_set", clientSetId: setId, body: merged });
   }
 
   async function deleteSetOffline(setId: string) {
@@ -1092,13 +1108,23 @@ export function WorkoutDetail({
       setSavingName(false);
       return;
     }
-    await fetch(`/api/workouts/${workoutId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ name: nextName }),
-    });
+    const outcome = await writeOrQueue(
+      (signal) =>
+        fetch(`/api/workouts/${workoutId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ name: nextName }),
+          signal,
+        }),
+      async () => {
+        const next = { ...workout, name: nextName };
+        setWorkout(next);
+        await persistLocal(next, { t: "patch_workout", name: nextName });
+      }
+    );
     setSavingName(false);
+    if (outcome.kind === "queued") return;
     await loadWorkout();
   }
 
@@ -1143,9 +1169,9 @@ export function WorkoutDetail({
     await setSupersetGroups(workout.workoutExercises.filter((we) => we.supersetGroup === group).map((we) => ({ id: we.id, group: null })));
   }
 
-  async function handleAddExercise(ex: ExercisePickerExercise) {
+  async function handleAddExercise(ex: ExercisePickerExercise, forceLocal = false) {
     if (!workout || workout.completedAt) return;
-    if (useLocalWrites) {
+    if (useLocalWrites || forceLocal) {
       setAddingExercise(true);
       const weId = crypto.randomUUID();
       const setId = crypto.randomUUID();
@@ -1202,17 +1228,27 @@ export function WorkoutDetail({
     }
 
     setAddingExercise(true);
-    const res = await fetch(`/api/workouts/${workoutId}/exercises`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ exerciseId: ex.id }),
-    });
-    if (!res.ok) {
+    const outcome = await writeOrQueue(
+      (signal) =>
+        fetch(`/api/workouts/${workoutId}/exercises`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ exerciseId: ex.id }),
+          signal,
+        }),
+      // Server unreachable although "online": same local path as offline.
+      () => handleAddExercise(ex, true),
+      CREATE_WRITE
+    );
+    if (outcome.kind === "queued") return;
+    if (outcome.kind === "failed" || !outcome.res.ok) {
+      // Not queued on purpose (the server may have applied it): tell the user.
+      toast.error(t("common.saveFailed"));
       setAddingExercise(false);
       return;
     }
-    const json = await res.json();
+    const json = await outcome.res.json();
     const weId = json.data?.id as string | undefined;
     if (weId) {
       await fetch(`/api/workouts/${workoutId}/exercises/${weId}/sets`, {
@@ -1220,6 +1256,8 @@ export function WorkoutDetail({
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({}),
+      }).catch(() => {
+        // The exercise exists; the first set can be added with "+ set".
       });
     }
     setAddingExercise(false);
@@ -1227,9 +1265,9 @@ export function WorkoutDetail({
     await loadWorkout();
   }
 
-  async function addSet(weId: string, isWarmup?: boolean) {
+  async function addSet(weId: string, isWarmup?: boolean, forceLocal = false) {
     if (!workout) return;
-    if (useLocalWrites) {
+    if (useLocalWrites || forceLocal) {
       const we = workout.workoutExercises.find((w) => w.id === weId);
       if (!we) return;
       const setId = crypto.randomUUID();
@@ -1278,14 +1316,27 @@ export function WorkoutDetail({
       });
       return;
     }
-    const res = await fetch(`/api/workouts/${workoutId}/exercises/${weId}/sets`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify(isWarmup ? { isWarmup: true } : {}),
-    });
-    if (!res.ok) return;
-    const json = (await res.json()) as {
+    const outcome = await writeOrQueue(
+      (signal) =>
+        fetch(`/api/workouts/${workoutId}/exercises/${weId}/sets`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(isWarmup ? { isWarmup: true } : {}),
+          signal,
+        }),
+      // Server unreachable although "online": same local path as offline.
+      () => addSet(weId, isWarmup, true),
+      CREATE_WRITE
+    );
+    // Queued: the local path already showed and persisted the set.
+    if (outcome.kind === "queued") return;
+    if (outcome.kind === "failed" || !outcome.res.ok) {
+      // Not queued on purpose (the server may have applied it): tell the user.
+      toast.error(t("common.saveFailed"));
+      return;
+    }
+    const json = (await outcome.res.json()) as {
       data: { set: Record<string, unknown>; sets?: Record<string, unknown>[] };
     };
     const payload = json.data;
@@ -1430,10 +1481,26 @@ export function WorkoutDetail({
       await persistLocal(next, { t: "delete_we", clientWeId: weId });
       return;
     }
-    await fetch(`/api/workouts/${workoutId}/exercises/${weId}`, {
-      method: "DELETE",
-      credentials: "include",
-    });
+    const outcome = await writeOrQueue(
+      (signal) =>
+        fetch(`/api/workouts/${workoutId}/exercises/${weId}`, {
+          method: "DELETE",
+          credentials: "include",
+          signal,
+        }),
+      async () => {
+        // No local state to persist: signal failure so writeOrQueue does not
+        // report "queued" for an op that was never stored.
+        if (!workout) throw new Error("no_workout");
+        const next: WorkoutData = {
+          ...workout,
+          workoutExercises: workout.workoutExercises.filter((we) => we.id !== weId),
+        };
+        setWorkout(next);
+        await persistLocal(next, { t: "delete_we", clientWeId: weId });
+      }
+    );
+    if (outcome.kind === "queued") return;
     await loadWorkout();
   }
 
@@ -1687,8 +1754,10 @@ export function WorkoutDetail({
   // set logged on the Watch reaches the phone via this poll within ~1s.
   useEffect(() => {
     if (!isActive) return;
+    // In-flight guard + 10s abort: a slow server must not stack requests.
+    const poll = createGuardedPoll((signal) => loadWorkout({ silent: true, signal }));
     const interval = setInterval(() => {
-      void loadWorkout({ silent: true });
+      void poll();
     }, 1000);
     return () => clearInterval(interval);
   }, [isActive, loadWorkout]);

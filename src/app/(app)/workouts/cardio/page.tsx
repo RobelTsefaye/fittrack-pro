@@ -392,6 +392,7 @@ export default function CardioWorkoutPage() {
             className="field-btn"
             data-icon
             data-solid={pipActive || undefined}
+            aria-pressed={pipActive}
             disabled={pipStarting}
             onClick={() => void togglePip()}
             aria-label={pipActive ? t("cardio.pipStop") : t("cardio.pipStart")}

@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { epley1RM } from "@/lib/strength";
 
@@ -31,9 +32,14 @@ export function celebratedRecords(records: RecordSet[], workoutId: string): Reco
  * difference. Correcting or deleting a set therefore also brings back the record it
  * had hidden, or removes the ones that only stood because of a typo.
  */
-export async function syncPersonalRecords(userId: string, exerciseId: string): Promise<RecordSet[]> {
+export async function syncPersonalRecords(
+  userId: string,
+  exerciseId: string,
+  /** Pass the transaction client to commit together with the change of the set. */
+  db: Prisma.TransactionClient = prisma
+): Promise<RecordSet[]> {
   const [sets, stored] = await Promise.all([
-    prisma.set.findMany({
+    db.set.findMany({
       where: {
         isWarmup: false,
         weight: { gt: 0 },
@@ -51,7 +57,7 @@ export async function syncPersonalRecords(userId: string, exerciseId: string): P
         workoutExercise: { select: { order: true, workout: { select: { id: true, startedAt: true } } } },
       },
     }),
-    prisma.personalRecord.findMany({ where: { userId, exerciseId } }),
+    db.personalRecord.findMany({ where: { userId, exerciseId } }),
   ]);
 
   const records = recordProgression(
@@ -80,13 +86,13 @@ export async function syncPersonalRecords(userId: string, exerciseId: string): P
     return w && (w.weight !== r.weight || w.reps !== r.reps);
   });
 
-  if (outdated.length) await prisma.personalRecord.deleteMany({ where: { id: { in: outdated } } });
+  if (outdated.length) await db.personalRecord.deleteMany({ where: { id: { in: outdated } } });
   for (const r of changed) {
     const { weight, reps, estimated1RM } = wanted.get(r.setId)!;
-    await prisma.personalRecord.updateMany({ where: { id: r.id }, data: { weight, reps, estimated1RM } });
+    await db.personalRecord.updateMany({ where: { id: r.id }, data: { weight, reps, estimated1RM } });
   }
   if (missing.length) {
-    await prisma.personalRecord.createMany({
+    await db.personalRecord.createMany({
       data: missing.map(({ setId, weight, reps, estimated1RM, achievedAt }) => ({
         userId,
         exerciseId,

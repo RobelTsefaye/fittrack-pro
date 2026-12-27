@@ -6,10 +6,6 @@ import type { QueuedWorkoutOp } from "./queue-types";
 import type { WorkoutListItemDTO } from "@/features/workouts/workouts-list-data";
 import { getOfflineDb, tryGetOfflineDb } from "./db";
 
-export function isBrowserOffline(): boolean {
-  return typeof navigator !== "undefined" && !navigator.onLine;
-}
-
 async function nextQueueSort(): Promise<number> {
   const db = getOfflineDb();
   const row = await db.meta.get("queue");
@@ -49,10 +45,7 @@ export async function loadWorkoutSnapshot(workoutId: string): Promise<{
   }
 }
 
-export async function enqueueWorkoutOp(
-  workoutRouteId: string,
-  op: QueuedWorkoutOp
-): Promise<void> {
+export async function enqueueWorkoutOp(workoutRouteId: string, op: QueuedWorkoutOp): Promise<void> {
   const db = getOfflineDb();
   const sort = await nextQueueSort();
   await db.queue.add({
@@ -63,9 +56,9 @@ export async function enqueueWorkoutOp(
   });
 }
 
-export async function listQueueForWorkout(workoutRouteId: string): Promise<
-  Array<{ id: string; sort: number; op: QueuedWorkoutOp }>
-> {
+export async function listQueueForWorkout(
+  workoutRouteId: string
+): Promise<Array<{ id: string; sort: number; op: QueuedWorkoutOp }>> {
   const db = getOfflineDb();
   const rows = await db.queue.where("workoutRouteId").equals(workoutRouteId).sortBy("sort");
   return rows.map((r) => ({
@@ -134,7 +127,11 @@ export async function patchWorkoutListCacheEntry(
     const idx = list.findIndex((w) => w.id === id);
     if (idx === -1) return;
     list[idx] = { ...list[idx], ...patch };
-    await db.workoutListCache.put({ id: "default", payload: JSON.stringify(list), updatedAt: Date.now() });
+    await db.workoutListCache.put({
+      id: "default",
+      payload: JSON.stringify(list),
+      updatedAt: Date.now(),
+    });
   } catch {
     // Corrupt cache entry — leave it, the next full network fetch overwrites it anyway.
   }
@@ -204,8 +201,72 @@ export async function rekeyWorkoutLocalState(
       weMapJson: JSON.stringify([...weMap]),
       setMapJson: JSON.stringify([...setMap]),
     });
-    await db.queueIdMap.delete(oldId);
+    // Leave an alias under the old id (instead of deleting the row): the UI
+    // still enqueues under it until the route follows the rekey.
+    await db.queueIdMap.put({ id: oldId, weMapJson: "[]", setMapJson: "[]", aliasOf: newId });
     await db.workouts.delete(oldId);
+  });
+}
+
+/** Server id an old (local) workout id was rekeyed to, if any. */
+export async function resolveWorkoutAlias(oldId: string): Promise<string | null> {
+  const db = getOfflineDb();
+  const row = await db.queueIdMap.get(oldId);
+  return row?.aliasOf && row.aliasOf !== oldId ? row.aliasOf : null;
+}
+
+/** Removes the alias rows left behind by a rekey that point to `targetId`,
+ *  unless ops are still queued under the alias id (those need it to resolve). */
+export async function deleteAliasesOf(targetId: string): Promise<void> {
+  const db = getOfflineDb();
+  await db.transaction("rw", db.queue, db.queueIdMap, async () => {
+    const aliases = (await db.queueIdMap.toArray()).filter((r) => r.aliasOf === targetId);
+    for (const a of aliases) {
+      const pending = await db.queue.where("workoutRouteId").equals(a.id).count();
+      if (pending === 0) await db.queueIdMap.delete(a.id);
+    }
+  });
+}
+
+/** Drops only the snapshot of a workout id (no queue rows, no id map). Used for
+ *  the ghost snapshot the UI recreates under an already rekeyed (aliased) id. */
+export async function deleteWorkoutSnapshot(workoutId: string): Promise<void> {
+  const db = tryGetOfflineDb();
+  if (!db) return;
+  await db.workouts.delete(workoutId);
+}
+
+/** Moves queue rows waiting under any alias id that points to `targetId` onto
+ *  `targetId` (keeping `sort`) and drops the ghost snapshots of those alias ids.
+ *  Makes the order of `flushAllQueues` irrelevant. Returns the number moved. */
+export async function adoptAliasQueues(targetId: string): Promise<number> {
+  const db = getOfflineDb();
+  return db.transaction("rw", db.queue, db.queueIdMap, db.workouts, async () => {
+    const aliases = (await db.queueIdMap.toArray()).filter(
+      (r) => r.aliasOf === targetId && r.id !== targetId
+    );
+    let moved = 0;
+    for (const a of aliases) {
+      const rows = await db.queue.where("workoutRouteId").equals(a.id).toArray();
+      if (rows.length === 0) continue;
+      await db.queue.bulkPut(rows.map((row) => ({ ...row, workoutRouteId: targetId })));
+      await db.workouts.delete(a.id);
+      moved += rows.length;
+    }
+    return moved;
+  });
+}
+
+/** Moves queue rows enqueued under a stale (rekeyed) id onto the current id,
+ *  keeping their `sort` so the order is preserved. Returns the number moved. */
+export async function moveQueueEntries(fromId: string, toId: string): Promise<number> {
+  const db = getOfflineDb();
+  return db.transaction("rw", db.queue, async () => {
+    const rows = await db.queue.where("workoutRouteId").equals(fromId).toArray();
+    if (rows.length > 0) {
+      await db.queue.bulkPut(rows.map((row) => ({ ...row, workoutRouteId: toId })));
+    }
+    return rows.length;
   });
 }
 

@@ -40,7 +40,8 @@
     "inProgress": "In progress",
     "loadFailed": "Could not load data. Check your connection.",
     "retry": "Retry",
-    "saveFailed": "Couldn't save. Check your connection."
+    "saveFailed": "Couldn't save. Check your connection.",
+    "close": "Close"
   },
   "auth": {
     "login": {
@@ -70,7 +71,9 @@
       "submitting": "Creating account…",
       "hasAccount": "Already have an account?",
       "signIn": "Sign in",
-      "signInFailed": "Account created but sign-in failed. Please log in manually."
+      "signInFailed": "Account created but sign-in failed. Please log in manually.",
+      "closedTitle": "Registration is closed",
+      "closedBody": "New sign-ups are disabled on this instance. Ask the owner for an account, or sign in if you already have one."
     }
   },
   "landing": {
@@ -444,7 +447,14 @@
       "reset": "No progress {count} times in a row. Lighter today, then build up again.",
       "todayLighter": "That was too heavy. The next set is lighter.",
       "todayHeavier": "That was easy. The next set is heavier."
-    }
+    },
+    "setWeightAria": "Weight in {unit}, set {n}",
+    "setRepsAria": "Reps, set {n}",
+    "rpeValueAria": "RPE {value}",
+    "watchOfflineOpenAria": "Open watch workout: {name}",
+    "watchOfflineActive": "Watch workout active offline",
+    "syncBadge": "Sync",
+    "syncPendingHint": "Waiting to sync and cannot be opened yet."
   },
   "cardio": {
     "pickTitle": "Start cardio",
@@ -920,5 +930,15 @@
     "saved": "Measurements saved.",
     "saveFailed": "Failed to save.",
     "deleted": "Entry deleted."
+  },
+  "errorPage": {
+    "title": "Something went wrong",
+    "description": "This page could not be displayed. Data you already saved is not lost. Try again or go back.",
+    "retry": "Try again",
+    "reload": "Reload app",
+    "goTraining": "Go to training",
+    "goHome": "Go to home",
+    "notFoundTitle": "Page not found",
+    "notFoundDescription": "This address does not exist or the page has been moved."
   }
 }

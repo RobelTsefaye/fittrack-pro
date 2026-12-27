@@ -1,4 +1,6 @@
 .next
+.next-native
+.next-web
 out
 build
 node_modules
