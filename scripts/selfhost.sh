@@ -30,7 +30,8 @@ die() { echo "✗ $*" >&2; exit 1; }
 need_env() {
   [[ -f "$DIR/.env" ]] || die ".env fehlt in $DIR"
   for k in DATABASE_URL AUTH_SECRET AUTH_URL; do
-    grep -Eq "^$k=.+" "$DIR/.env" || die "$k fehlt oder ist leer in $DIR/.env"
+    # KEY="" zählt als leer: next start läuft damit, aber jede Anmeldung scheitert.
+    grep -Eq "^$k=[\"']?[^\"'[:space:]]" "$DIR/.env" || die "$k fehlt oder ist leer in $DIR/.env"
   done
   grep -Eq '^AUTH_TRUST_HOST=' "$DIR/.env" || echo "ℹ︎ Tipp: AUTH_TRUST_HOST=true in die .env (Anmeldung hinter dem Funnel)."
 }

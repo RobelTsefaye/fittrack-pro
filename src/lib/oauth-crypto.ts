@@ -8,8 +8,11 @@ import {
 } from "crypto";
 
 function getKey(): Buffer {
-  const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET ?? "fallback-dev-secret";
-  return createHash("sha256").update(secret).digest();
+  // `||`: an empty value in `.env` counts as missing. In production a guessable key would let anyone
+  // forge codes and client ids, so there is no fallback there.
+  const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
+  if (!secret && process.env.NODE_ENV === "production") throw new Error("AUTH_SECRET is not set");
+  return createHash("sha256").update(secret || "fallback-dev-secret").digest();
 }
 
 /** Encrypt an object into a URL-safe base64 string (AES-256-GCM). */
