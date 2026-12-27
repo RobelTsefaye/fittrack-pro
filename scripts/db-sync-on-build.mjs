@@ -14,6 +14,13 @@
  */
 import { spawnSync } from "node:child_process";
 
+// Self-hosting keeps the address in `.env`, which only Next and Prisma read on their own.
+try {
+  process.loadEnvFile(".env");
+} catch {
+  // No `.env` (CI, Vercel): the environment is all there is.
+}
+
 const url = process.env.DIRECT_DATABASE_URL || process.env.DATABASE_URL;
 if (!url) {
   console.log("[db-sync] No DATABASE_URL — skipping schema sync.");

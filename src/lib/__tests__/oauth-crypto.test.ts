@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import {
   decryptOAuthCode,
@@ -79,29 +79,33 @@ describe("oauth-crypto", () => {
     expect(decryptOAuthCode(code2)).toEqual({ y: 2 });
   });
 
-  it("IST, vermutlich Finding: ohne AUTH_SECRET/NEXTAUTH_SECRET wird still der feste Schlüssel 'fallback-dev-secret' benutzt", () => {
-    setSecrets(undefined, undefined);
-    const code = encryptOAuthCode({ s: "ftp_leak" });
-    // Unabhängig nachgebaut: Jeder, der den Quelltext kennt, kann solche Codes erzeugen/lesen.
-    const key = createHash("sha256").update("fallback-dev-secret").digest();
-    const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", key, iv);
-    const enc = Buffer.concat([
-      cipher.update(JSON.stringify({ s: "forged" }), "utf8"),
-      cipher.final(),
-    ]);
-    const forged = Buffer.concat([iv, cipher.getAuthTag(), enc]).toString("base64url");
-    expect(decryptOAuthCode(code)).toEqual({ s: "ftp_leak" });
-    expect(decryptOAuthCode(forged)).toEqual({ s: "forged" });
+  it.each([
+    ["fehlend", undefined],
+    ["leer", ""],
+  ])("Produktion, AUTH_SECRET %s: kein erratbarer Schlüssel, gefälschte Codes werden abgelehnt", (_n, value) => {
+    setSecrets(value, undefined);
+    const forge = (secret: string) => {
+      const iv = randomBytes(12);
+      const key = createHash("sha256").update(secret).digest();
+      const cipher = createCipheriv("aes-256-gcm", key, iv);
+      const enc = Buffer.concat([cipher.update('{"s":"forged"}', "utf8"), cipher.final()]);
+      return Buffer.concat([iv, cipher.getAuthTag(), enc]).toString("base64url");
+    };
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      expect(() => encryptOAuthCode({ x: 1 })).toThrow("AUTH_SECRET is not set");
+      expect(() => signOAuthClientId(["https://a.example/cb"])).toThrow("AUTH_SECRET is not set");
+      expect(decryptOAuthCode(forge(""))).toBeNull();
+      expect(decryptOAuthCode(forge("fallback-dev-secret"))).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
-  it("IST, vermutlich Finding: leerer String als AUTH_SECRET wird NICHT ersetzt (?? statt ||)", () => {
-    setSecrets("", undefined);
+  it("leerer AUTH_SECRET zählt als fehlend: NEXTAUTH_SECRET greift", () => {
+    setSecrets("", "secondary");
     const code = encryptOAuthCode({ x: 1 });
-    // Schlüssel ist sha256(""), nicht der Fallback.
-    setSecrets(undefined, undefined);
-    expect(decryptOAuthCode(code)).toBeNull();
-    setSecrets("", undefined);
+    setSecrets("secondary", undefined);
     expect(decryptOAuthCode(code)).toEqual({ x: 1 });
   });
 
