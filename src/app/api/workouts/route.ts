@@ -5,7 +5,7 @@ import {
   getCachedWorkoutsListPage,
   getWorkoutsListUncached,
 } from "@/features/workouts/workouts-list-data";
-import { closeForgottenWorkouts } from "@/features/workouts/housekeeping";
+import { closeForgottenWorkouts, removeUnusedStarts } from "@/features/workouts/housekeeping";
 import { trustedPast } from "@/features/workouts/workout-end";
 import { revalidateTag } from "next/cache";
 import { dashboardCacheTag, workoutsListCacheTag } from "@/lib/constants";
@@ -79,11 +79,15 @@ export const POST = withApi(async function POST(req: NextRequest) {
     }
   }
 
+  const replayedStart = trustedPast(parsed.data.startedAt);
+  const name = parsed.data.name || null;
+  if (replayedStart) await removeUnusedStarts(userId, { planSessionId, name, startedAt: replayedStart });
+
   const workout = await prisma.workout.create({
     data: {
       userId,
-      name: parsed.data.name || null,
-      startedAt: trustedPast(parsed.data.startedAt) ?? new Date(),
+      name,
+      startedAt: replayedStart ?? new Date(),
       planSessionId,
     },
     include: {

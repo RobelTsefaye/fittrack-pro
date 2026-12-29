@@ -43,6 +43,10 @@ Woche verpasster Tag (bis 3 Tage zurück), sonst Ruhetag. Pläne ohne feste Woch
 schließt `housekeeping.ts` es mit der Zeit des letzten Satzes. Ein Start mit `resume: true` öffnet ein laufendes
 Training desselben Tages wieder, statt ein zweites anzulegen. Nachgesendete Offline-Starts schicken nie `resume`.
 
+**Starten geht immer.** Antwortet der Server nicht binnen 6 s, mit einem Serverfehler oder mit abgelaufener Anmeldung, läuft
+das Training auf dem Gerät und wird später hochgeladen (`src/lib/offline/start-plan-session.ts`). Hat der Server es doch noch
+angelegt, entfernt das Nachsenden dieses unberührte Doppel. Der Plan mit Übungen wird beim Öffnen der Startseite gespeichert.
+
 ## Pausen (`watch-connectivity.ts`, Swift: `WatchAPIProxy.swift`)
 
 Die Pause beginnt mit dem ersten abgehakten Satz, nicht mit dem Training. Nach Aufwärmsätzen höchstens 60 Sekunden,

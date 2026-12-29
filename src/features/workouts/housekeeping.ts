@@ -42,3 +42,28 @@ export async function closeForgottenWorkouts(userId: string, now = new Date()): 
     }
   }
 }
+
+/**
+ * Replaying a start that the device made on its own because the server did not answer: the
+ * server may have created the same workout anyway, just too late. Removes those, but only
+ * while nobody touched them.
+ */
+export async function removeUnusedStarts(
+  userId: string,
+  { planSessionId, name, startedAt }: { planSessionId: string | null; name: string | null; startedAt: Date }
+): Promise<void> {
+  const at = startedAt.getTime();
+  await prisma.workout.deleteMany({
+    where: {
+      userId,
+      planSessionId,
+      name,
+      completedAt: null,
+      notes: null,
+      startedAt: { gte: new Date(at - 60_000), lte: new Date(at + 60_000) },
+      workoutExercises: {
+        every: { sets: { every: { isCompleted: false, reps: null, weight: null, rpe: null } } },
+      },
+    },
+  });
+}
