@@ -1,5 +1,6 @@
 import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { createDbPool } from "./db-pool";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -17,12 +18,7 @@ function getConnectionString(): string {
 }
 
 function createPrismaClient() {
-  const adapter = new PrismaPg({
-    connectionString: getConnectionString(),
-    // pg default is 10 s: every request after a short pause (rest between
-    // sets) reopened the Neon connection (TCP+TLS+auth). Keep it 60 s.
-    idleTimeoutMillis: 60_000,
-  });
+  const adapter = new PrismaPg(createDbPool(getConnectionString()));
   return new PrismaClient({ adapter });
 }
 

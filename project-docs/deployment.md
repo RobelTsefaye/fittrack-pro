@@ -19,6 +19,8 @@
   (z. B. Homebrew-Update), `install` erneut ausführen.
 - Der Mac muss wach und online sein (der Nexus-Watchdog hält ihn am Netzteil wach); bei Ausfall sind App-Sync,
   Anmeldung und Remote-MCP nicht erreichbar. Gesundheitsprüfung: `GET /api/health` (liefert `db: connected`).
+- Schlaf und Netzwechsel lassen Datenbankverbindungen still sterben. `src/lib/db-pool.ts` verwirft eine Verbindung, die
+  während einer Abfrage 8 s schweigt; vorher belegten sie den Pool, bis der Dienst neu gestartet wurde (26. und 29.12.2026).
 - Log: `~/Library/Logs/fittrack.log` (wird nicht rotiert).
 - `.env` im Projektordner (nie committen). Pflicht laut Skript: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL`. Zusätzlich
   nötig: `AUTH_TRUST_HOST=true` (Anmeldung hinter dem Funnel), `NEXT_PUBLIC_APP_URL`, die KI-Schlüssel;

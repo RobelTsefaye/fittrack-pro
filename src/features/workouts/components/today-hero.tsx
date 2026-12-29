@@ -8,7 +8,8 @@ import { BarbellScene, type ScenePlate } from "@/components/plate/barbell-scene"
 import { FitTitle } from "@/components/plate/fit-title";
 import { ROUTES } from "@/lib/constants";
 import { useI18n } from "@/lib/i18n-provider";
-import { loadPlansCache } from "@/lib/offline/screen-caches";
+import { loadPlansCache, savePlanDetailCache, savePlansCache } from "@/lib/offline/screen-caches";
+import { startPlanSession } from "@/lib/offline/start-plan-session";
 import { STEEL, splitTone, toneVars } from "@/lib/split-hue";
 import { planHref, workoutHref } from "@/lib/workout-href";
 import type { WorkoutListItemDTO } from "@/features/workouts/workouts-list-data";
@@ -51,6 +52,7 @@ export function TodayHero({ workouts }: { workouts: WorkoutListItemDTO[] }) {
         if (stale || !j?.data) return;
         fresh = true;
         setPlans(j.data);
+        void savePlansCache(j.data).catch(() => {});
       })
       .catch(() => {});
     fetch("/api/workouts?status=active&limit=1")
@@ -72,6 +74,17 @@ export function TodayHero({ workouts }: { workouts: WorkoutListItemDTO[] }) {
   const running = state.running ?? (offer ? null : (known.find((w) => !w.completedAt) ?? null));
   const today = running ? null : (offer?.session ?? null);
   const doneToday = !!state.done;
+
+  // Keep the plan with its exercises on the device, so starting never depends on the server.
+  const planId = plan?.id;
+  useEffect(() => {
+    if (!planId) return;
+    fetch(`/api/plans/${planId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { data?: unknown } | null) => (j?.data ? savePlanDetailCache(planId, j.data) : undefined))
+      .catch(() => {});
+  }, [planId]);
+
   const dayName = (d: number) => t(`settings.${WEEKDAY_KEYS[d]}`);
   const offerLine =
     offer?.kind === "missed"
@@ -123,25 +136,16 @@ export function TodayHero({ workouts }: { workouts: WorkoutListItemDTO[] }) {
       : null;
 
   async function start(sessionId: string) {
-    if (!navigator.onLine) return router.push(planHref(plan!.id));
     setStarting(true);
     const landed = new Promise((r) => setTimeout(r, LAUNCH_MS));
-    try {
-      const res = await fetch(`/api/plan-sessions/${sessionId}/start`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resume: true }),
-      });
-      const id = res.ok ? ((await res.json()).data?.id as string | undefined) : undefined;
-      if (id) {
-        await landed;
-        router.push(workoutHref(id));
-        window.dispatchEvent(new Event("fittrack-active-workout-changed"));
-        return;
-      }
-    } catch { /* offline: the plan page can start it offline */ }
-    setStarting(false);
-    router.push(planHref(plan!.id));
+    const started = await startPlanSession(sessionId).catch(() => ({ kind: "refused" }) as const);
+    if (started.kind === "refused") {
+      setStarting(false);
+      return router.push(planHref(plan!.id));
+    }
+    await landed;
+    router.push(started.kind === "server" ? workoutHref(started.id) : ROUTES.newWorkout);
+    window.dispatchEvent(new Event("fittrack-active-workout-changed"));
   }
 
   return (

@@ -36,7 +36,7 @@ import { Label } from "@/components/ui/label";
 import { ROUTES, exercisePath } from "@/lib/constants";
 import { notifyActiveWorkoutChanged } from "@/components/layout/active-workout-banner";
 import { loadPlanDetailCache, savePlanDetailCache } from "@/lib/offline/screen-caches";
-import { startPlanSessionOffline } from "@/lib/offline/plan-session-offline";
+import { startPlanSession } from "@/lib/offline/start-plan-session";
 import { useI18n } from "@/lib/i18n-provider";
 import { toast } from "sonner";
 import { ExercisePickerDialog } from "@/features/workouts/components/exercise-picker-dialog";
@@ -714,55 +714,22 @@ export function PlanDetailView({ planId }: PlanDetailViewProps) {
     await load();
   }
 
-  async function startSessionOffline(sessionId: string) {
-    const session = plan?.sessions.find((s) => s.id === sessionId);
-    if (!session) return;
-    await startPlanSessionOffline({
-      id: session.id,
-      name: session.name,
-      exercises: session.exercises.map((pse) => ({
-        exerciseId: pse.exerciseId,
-        targetSets: pse.targetSets,
-        repMin: pse.repMin,
-        repMax: pse.repMax,
-        restSeconds: pse.restSeconds,
-        exercise: pse.exercise,
-      })),
-    });
+  async function startSession(sessionId: string) {
+    setStartingId(sessionId);
+    const started = await startPlanSession(
+      sessionId,
+      plan?.sessions.find((s) => s.id === sessionId)
+    ).catch(() => ({ kind: "refused" }) as const);
+    setStartingId(null);
+    if (started.kind === "refused") {
+      toast.error(t("workouts.couldNotStart"));
+      return;
+    }
     notifyActiveWorkoutChanged();
     // Client-generated ids can't be opened directly (see workout-href.ts) —
     // land on /workouts/new instead, whose mount effect already picks up a
     // just-queued active offline workout and renders it inline.
-    router.push(ROUTES.newWorkout);
-  }
-
-  async function startSession(sessionId: string) {
-    setStartingId(sessionId);
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      await startSessionOffline(sessionId);
-      setStartingId(null);
-      return;
-    }
-    try {
-      const res = await fetch(`/api/plan-sessions/${sessionId}/start`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resume: true }),
-      });
-      if (!res.ok) {
-        setStartingId(null);
-        return;
-      }
-      const json = await res.json();
-      const id = json.data?.id as string | undefined;
-      if (id) {
-        notifyActiveWorkoutChanged();
-        router.push(workoutHref(id));
-      }
-    } catch {
-      await startSessionOffline(sessionId);
-    }
-    setStartingId(null);
+    router.push(started.kind === "server" ? workoutHref(started.id) : ROUTES.newWorkout);
   }
 
   // ── Render ──────────────────────────────────────────────────────────────

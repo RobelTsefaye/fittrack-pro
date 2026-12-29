@@ -16,6 +16,7 @@ import {
   loadWorkoutSnapshot,
   saveWorkoutSnapshot,
 } from "@/lib/offline/workout-offline-store";
+import { postStart } from "@/lib/offline/start-plan-session";
 import { notifyActiveWorkoutChanged } from "@/components/layout/active-workout-banner";
 import { WorkoutDetail } from "@/features/workouts/components/workout-detail";
 
@@ -120,48 +121,22 @@ export default function NewWorkoutPage() {
     const trimmed = name.trim();
     if (trimmed) body.name = trimmed;
 
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      try {
-        await startOffline();
-      } catch {
-        setError(t("workouts.couldNotStart"));
-        setSubmitting(false);
-      }
+    const started = await postStart("/api/workouts", body);
+    if (started === "refused") {
+      setError(t("workouts.couldNotStart"));
+      setSubmitting(false);
       return;
     }
-
+    if (started) {
+      notifyActiveWorkoutChanged();
+      router.push(workoutHref(started.id));
+      return;
+    }
     try {
-      const res = await fetch("/api/workouts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(body),
-      });
-      const json = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        setError(
-          typeof json.error === "string" ? json.error : t("workouts.couldNotStart")
-        );
-        setSubmitting(false);
-        return;
-      }
-
-      const id = json.data?.id as string | undefined;
-      if (id) {
-        notifyActiveWorkoutChanged();
-        router.push(workoutHref(id));
-      } else {
-        setError(t("workouts.invalidResponse"));
-        setSubmitting(false);
-      }
+      await startOffline();
     } catch {
-      try {
-        await startOffline();
-      } catch {
-        setError(t("workouts.couldNotStart"));
-        setSubmitting(false);
-      }
+      setError(t("workouts.couldNotStart"));
+      setSubmitting(false);
     }
   }
 

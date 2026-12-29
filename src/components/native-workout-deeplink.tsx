@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { useRouter } from "next/navigation";
+import { ROUTES } from "@/lib/constants";
+import { startPlanSession } from "@/lib/offline/start-plan-session";
 import { workoutHref } from "@/lib/workout-href";
 
 export function NativeWorkoutDeepLink() {
@@ -18,15 +20,9 @@ export function NativeWorkoutDeepLink() {
       const sessionId = url.searchParams.get("sessionId");
       if (!sessionId) return;
 
-      const res = await fetch(`/api/plan-sessions/${sessionId}/start`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resume: true }),
-        credentials: "include",
-      });
-      if (!res.ok) return;
-      const json = (await res.json()) as { data: { id: string } };
-      router.push(workoutHref(json.data.id));
+      const started = await startPlanSession(sessionId).catch(() => null);
+      if (started?.kind === "server") router.push(workoutHref(started.id));
+      else router.push(started?.kind === "device" ? ROUTES.newWorkout : ROUTES.workouts);
     });
 
     return () => {
