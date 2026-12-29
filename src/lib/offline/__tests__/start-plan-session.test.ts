@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const startOffline = vi.hoisted(() => vi.fn(async (...args: unknown[]) => (args, "local-1")));
+const startOffline = vi.hoisted(() => vi.fn<(session: unknown) => Promise<string>>());
 const queued = vi.hoisted(() => vi.fn(async () => [] as string[]));
 const snapshot = vi.hoisted(() => vi.fn());
 const caches = vi.hoisted(() => ({ loadPlansCache: vi.fn(), loadPlanDetailCache: vi.fn() }));
@@ -24,6 +24,7 @@ const hang = (_url: string, init: RequestInit) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal("fetch", fetchMock);
+  startOffline.mockResolvedValue("local-1");
   queued.mockResolvedValue([]);
   caches.loadPlansCache.mockResolvedValue([{ id: "p1", name: "PPL", sessions: [day] }]);
   caches.loadPlanDetailCache.mockResolvedValue({ sessions: [{ ...day, exercises: [{ exerciseId: "e1" }] }] });
